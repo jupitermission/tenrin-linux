@@ -13,6 +13,16 @@ Tenrin Linux is an independent, Rust-first, Arch-based Linux distribution. It br
 
 > **Tenrin is in development.** There's nothing to download yet, and it isn't ready for a computer you rely on. Things will change and break.
 
+## Screenshots
+
+Captured from the working baseline in a test virtual machine (click any image for full size):
+
+| Desktop & About (Matte Black) | Command Bar |
+| --- | --- |
+| ![Tenrin Linux desktop with About window in Matte Black theme](docs/screenshots/desktop-about.webp) | ![Tenrin Command Bar in Matte Black theme](docs/screenshots/command-bar.webp) |
+| **Tenrin Radio & Tenrin Write** | **Live theme switching (Nord)** |
+| ![Tenrin Radio and Tenrin Write tiled side by side](docs/screenshots/radio-and-write.webp) | ![Tenrin Command Bar showing live theme switching in Nord](docs/screenshots/theme-switcher.webp) |
+
 ## What works today
 
 - A desktop built on [Hyprland](https://github.com/hyprwm/Hyprland) and [Noctalia](https://github.com/noctalia-dev/noctalia), with the Matte Black theme and others like Tokyo Night to choose from
