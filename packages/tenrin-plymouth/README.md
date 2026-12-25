@@ -67,7 +67,7 @@ The outlined emblem alone, 160 across in the middle, until the power goes. Two s
 - If its pictures are missing or damaged, the old start-up picture can show instead. The computer still shuts down
 - `tenrin-cover` itself does not check for unsaved work: `tenrin-leave` does, below
 
-Undo: in `menu-entries`, put back `systemctl poweroff` and `systemctl reboot`, and mask `tenrin-leave@poweroff.service` and `tenrin-leave@reboot.service`.
+Undo: replace `tenrin-leave` with `systemctl poweroff` and `systemctl reboot` in `packages/tenrin-desktop/noctalia-plugins/menus/power.luau` and `packages/tenrin-commandbar/source/providers.cpp`, and mask `tenrin-leave@poweroff.service` and `tenrin-leave@reboot.service`.
 
 ## Signing out and in
 
@@ -80,9 +80,9 @@ Undo: in `menu-entries`, put back `systemctl poweroff` and `systemctl reboot`, a
 
 The desktop and the sign-in screen may start those two services without a password (`50-tenrin-between.rules`). They only draw. Without them signing out and in still works, with moments of black.
 
-## Plymouth try, 19 December 2026
+## Why not stock Plymouth?
 
-Stock Arch Plymouth 26.134.222-3, spinner theme, was put on a copy of an installed Tenrin disk and started in the test VM. Two keyboard layouts were set, British first.
+Stock Arch Plymouth (`26.134.222-3`, spinner theme) was tested on a copy of an installed Tenrin disk in the VM with two keyboard layouts configured (British first).
 
 It could:
 

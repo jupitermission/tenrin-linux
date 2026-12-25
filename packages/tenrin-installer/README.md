@@ -2,7 +2,7 @@
 
 Tenrin's installer, in Rust: five questions, then Tenrin sets itself up with no network. Installs `/usr/bin/tenrin-installer`, on the live stick only: never a dependency of `tenrin-desktop`.
 
-**It installs on any computer.** Secure Boot must be off. If it's on, the installer still asks for your keyboard layout first (so the live desktop uses it until you restart), then says why installing stops and makes no changes.
+**Designed for UEFI x86_64 computers with Secure Boot off.** If Secure Boot is on, the installer still asks for your keyboard layout first (so the live desktop uses it until you restart), then says why installing stops and makes no changes.
 
 The Rust crate lives in `installer/`, so it never collides with makepkg's own `src/` and `pkg/` build folders next to the PKGBUILD.
 

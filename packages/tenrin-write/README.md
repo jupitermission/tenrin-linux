@@ -1,46 +1,27 @@
-# Write
+# tenrin-write
 
-A quiet page for Markdown. Native C++20 and Qt Quick, using the existing
-`tenrin-ui` kit, with one editor and no permanent formatting toolbar.
-The package and executable are `tenrin-write`; the application is **Write**.
+**Write**, Tenrin's quiet Markdown editor: one page, no permanent formatting toolbar. Built in C++20 and Qt Quick on the shared design kit [`tenrin-ui`](../tenrin-ui/) as a single binary, `tenrin-write`.
 
-## Write 0.1.0 in the development desktop
+## What works today
 
-Open a plain UTF-8 Markdown document, see its supported formatting in the
-editor, edit it and save it explicitly. Type a heading marker followed by
-space, a bullet or numbered-list marker, or complete inline bold, italic
-and strikethrough markers to exercise the live transformations. A subset
-of inline-code handling is experimental. Write pastes plain text only. Selection
-formatting is under Actions. Ctrl+F finds text; Ctrl+/ opens Actions.
-The application is self-contained, offline, and uses the current Tenrin
-mode and text size from the shared design kit. The desktop opens Markdown
-in Write by default. Super + Shift + W opens a new document. The main
-CLI integration is still pending.
+- Opens plain UTF-8 Markdown files, renders supported formatting live, and saves only when you ask.
+- Typing a heading marker (`# `) or list marker, or closing bold, italic or strikethrough markers, formats live as you write. Inline-code handling is still early.
+- Pastes plain text only. Selection formatting lives under **Actions** (`Ctrl + /`); find is `Ctrl + F`; `Super + Shift + W` opens a new document.
+- Works completely offline and follows Tenrin's active theme and text size. Markdown files open in Write by default.
 
-### Protecting documents
+## Protecting your files
 
-The Qt rich document model can normalise or drop Markdown constructs.
-For this development version, an import is compared byte-for-byte against
-its reserialised Markdown. If different, the user must save edits as a
-new file; never overwrite the original. Unchanged files aren't rewritten.
-New names cannot overwrite existing files. An existing file is compared
-with its original bytes both before saving and just before atomic
-replacement using QSaveFile. This is not a cross-process locking protocol.
-Files have an 8 MiB development limit. Remote and local image rendering
-is disabled for this slice; HTML is not interpreted. For trials use copies.
+Qt's rich-text document model can alter or drop some Markdown syntax, so Write is deliberately cautious:
 
-After an edit a private Markdown recovery draft is scheduled after 800 ms
-of inactivity in `$XDG_STATE_HOME/tenrin/write/recovery` (default
-`~/.local/state/tenrin/write/recovery`). The Actions menu can open a draft
-as a new untitled document. This is not autosave to the original or a
-backup. A crash before a checkpoint can lose the latest changes; recovery
-drafts left by abnormal exits remain until the person removes them.
-Normal explicit save or confirmed discard removes the current draft.
+- When opening a file, Write compares the original bytes against its re-serialised Markdown. If anything would change, you must save to a new file — Write refuses to overwrite the original.
+- Unchanged files are never rewritten, and saving under a new name will not overwrite an existing file.
+- Before saving, Write re-checks the file on disk against the bytes it opened and replaces it atomically with `QSaveFile`. (This does not lock files against simultaneous edits by other programs.)
+- Current limits: 8 MiB maximum file size; local and remote images are disabled; raw HTML is not rendered. Use copies while Write is in development.
+- After an edit, a private recovery draft is written after 800 ms of inactivity to `$XDG_STATE_HOME/tenrin/write/recovery` (`~/.local/state/tenrin/write/recovery` by default). You can open a recovery draft as a new untitled document from **Actions**. This is crash recovery, not autosave: a normal save or confirmed discard deletes the draft, while drafts left by a crash stay until you remove them.
 
 ## Build and test
 
-Build in a clean Arch container or a virtual machine, not on a computer
-you rely on. From the repo root in an environment with Qt 6.8+, Qt Quick, CMake and Ninja:
+Build in a clean Arch container or VM rather than on a computer you rely on. With Qt 6.8+, Qt Quick, CMake and Ninja:
 
 ```sh
 cmake -S packages/tenrin-write -B build-write -G Ninja
@@ -48,7 +29,7 @@ cmake --build build-write
 ctest --test-dir build-write --output-on-failure
 ```
 
-Try a disposable file inside the graphical development VM:
+Try a throwaway file inside the development VM:
 
 ```sh
 work="$(mktemp -d)"
@@ -56,37 +37,14 @@ printf '# A quiet page\n\nA **Markdown** document.\n' > "$work/example.md"
 build-write/tenrin-write "$work/example.md"
 ```
 
-For package review, the source archive is made from the exact committed
-branch with `bash packages/tenrin-write/make-source.sh`. Run the usual
-package and container checks and inspect .SRCINFO with makepkg.
+For packaging, `bash packages/tenrin-write/make-source.sh` creates a source archive from the committed branch.
 
-## Remaining checks
+## What's left
 
-The [roadmap](../../docs/ROADMAP.md) says what comes next for Write.
-Use disposable copies until the following checks are complete.
+See the [roadmap](../../docs/ROADMAP.md) for the planned Rust rewrite and upcoming features (task lists, tables, links, local images, spellchecking, find-and-replace, export, outline and `tenrin` CLI integration).
 
-- Check heading and list continuation, formatting boundaries, cursor movement
-  and undo with real documents. Compare the saved Markdown with the original.
-- Check keyboard and pointer access, focus and screen-reader names at every
-  text size in both modes, including a small tiled window.
-- Exercise failed saves, external edits and cancellation in the running app.
-  After a forced exit, use Actions to recover a draft as an untitled document.
-  Confirm the original stays untouched.
-- Check plain-text paste and blocked image requests with networking disabled.
-  Measure launch and typing latency and check scrolling and fonts in Hyprland.
-
-Further work includes inline formatting, lists, task boxes, tables, local
-images, links, spellchecking, replace, export, outline, zoom, fullscreen
-and integration with the `tenrin` command.
+Until those land, keep testing on copies — especially around heading/list continuation, undo boundaries, screen-reader labels across text sizes, external-edit handling and crash-draft recovery.
 
 ## Design references
 
-Typora, Omawrite and MarkText served as interaction references. Write uses
-no source code or artwork from those editors.
-
-## Undo
-
-To remove the integration from a build, take Write out of `tenrin-desktop` (its dependency and shortcuts)
-and rebuild the affected packages together. Existing users who have already
-run the shortcut migration need a new migration to refresh Tenrin’s copy of
-the keys. Preserve personal bindings, documents and recovery drafts.
+Typora, Omawrite and MarkText served as interaction references. Write uses no source code or artwork from them.

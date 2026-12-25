@@ -75,3 +75,12 @@ It has also learned a lot from [Omarchy](https://github.com/omacom/omarchy), [CO
 | One picker for themes and wallpapers | [vsHypr Theme Manager](https://github.com/victorsosaMx/vshypr-theme-manager) by Víctor Sosa |
 | Video wallpapers | [Motion-Wallpaper-Omarchy](https://github.com/28allday/Motion-Wallpaper-Omarchy) |
 | What's on the Wi-Fi | [omarchy-network-scan](https://github.com/28allday/omarchy-network-scan) |
+| Tenrin Write's quiet Markdown editing | [Typora](https://typora.io/), [Omawrite](https://github.com/omacom/omawrite), [MarkText](https://github.com/marktext/marktext) |
+
+## Contributing
+
+Tenrin is early and moving fast. Bug reports, hardware notes and questions are welcome in GitHub Issues. If you plan to open a pull request, read [AGENTS.md](AGENTS.md) first so your changes match the repo's rules and checks.
+
+## Licence
+
+Tenrin's own code is under the [MIT License](LICENSE). Third-party software, icons, patches and wallpapers included in or packaged by this repository keep their own licences, listed in [NOTICE](NOTICE).
