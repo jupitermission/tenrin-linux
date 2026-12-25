@@ -77,14 +77,21 @@ username_keys=(a d a)                                  # run_installed signs in 
 top=$(cd "$(dirname "$0")/.." && pwd)
 vm="$HOME/VMs/tenrin"
 mem=${INSTALLER_VM_MEM:-4G}
-case ${1:-all} in
-  all) cases=(text blank nvme used recovery) ;;
-  blank | nvme | used | text | recovery) cases=("$1") ;;
-  *)
-    echo "usage: INSTALLER_ISO=/path/to/tenrin.iso tools/installer-vm.sh live [blank|nvme|used|text|recovery|all]" >&2
-    exit 2
-    ;;
-esac
+if (($# == 0)); then
+  cases=(text blank nvme used recovery)
+else
+  cases=()
+  for arg in "$@"; do
+    case $arg in
+      all) cases+=(text blank nvme used recovery) ;;
+      blank | nvme | used | text | recovery) cases+=("$arg") ;;
+      *)
+        echo "usage: INSTALLER_ISO=/path/to/tenrin.iso tools/installer-vm.sh live [blank|nvme|used|text|recovery|all]..." >&2
+        exit 2
+        ;;
+    esac
+  done
+fi
 [[ $mem =~ ^[1-9][0-9]*[MG]$ ]] || { echo "INSTALLER_VM_MEM must look like 4G or 3072M" >&2; exit 2; }
 iso=$(realpath -e "${INSTALLER_ISO:?set this to the ISO that tools/build-iso.sh made}")
 store=$(realpath -e "${INSTALLER_STORE:-$vm/installer-store}")
