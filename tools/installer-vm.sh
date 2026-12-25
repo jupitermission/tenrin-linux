@@ -25,7 +25,7 @@ base=${INSTALLER_VM_BASE:-$vm/installer-base}
 mem=${INSTALLER_VM_MEM:-4G}
 [[ ${1:-} == /* && -f $1 && $# -le 2 ]] || {
   echo "usage: $0 /absolute/path/to/rehearsal [all|blank|failure|interruptions|fail-partition|fail-esp|fail-luks|fail-recovery|missing|duplicate|system|everything]" >&2
-  echo "       INSTALLER_ISO=/absolute/path/to/tenrin.iso $0 live [blank|nvme|used|text|all]" >&2
+  echo "       INSTALLER_ISO=/absolute/path/to/tenrin.iso $0 live [blank|nvme|used|text|recovery|all]" >&2
   exit 2
 }
 case ${2:-all} in

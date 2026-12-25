@@ -6,19 +6,24 @@
 #
 #   INSTALLER_ISO=/absolute/path/to/tenrin.iso \
 #   INSTALLER_TENRIN_REPO=<the signed packages the ISO was built from> \
-#     tools/installer-vm.sh live [blank|nvme|used|text|all]
+#     tools/installer-vm.sh live [blank|nvme|used|text|recovery|all]
 #
-#   blank   a new disk: closes the installer, opens it again from the menu,
-#           installs, then runs every check on the installed system
-#   nvme    a new NVMe disk: installs onto /dev/nvme0n1 beside a SCSI bystander,
-#           then runs every check on the installed NVMe system
-#   used    a USB disk with partitions and files on it, beside an older one with
-#           an MBR, plugged in later, and one with an encrypted partition. None
-#           may be mounted, all must be offered. Installs, and starts it
-#   text    the safe graphics entry: the installer opens as text, closing it
-#           leaves a shell, and the second screen has one too. Its root half
-#           refuses a short password. Installs nothing
-#   all     one after the other (the default)
+#   blank    a new disk: closes the installer, opens it again from the menu,
+#            installs, then runs every check on the installed system
+#   nvme     a new NVMe disk: installs onto /dev/nvme0n1 beside a SCSI bystander,
+#            then runs every check on the installed NVMe system
+#   used     a USB disk with partitions and files on it, beside an older one with
+#            an MBR, plugged in later, and one with an encrypted partition. None
+#            may be mounted, all must be offered. Installs, and starts it
+#   text     the safe graphics entry: the installer opens as text, closing it
+#            leaves a shell, and the second screen has one too. Its root half
+#            refuses a short password. Installs nothing
+#   recovery boots the live ISO beside an encrypted Tenrin disk and a bystander,
+#            enrols and rotates a recovery key, resets the user password via
+#            tenrin-reset-password (unlocked and locked, with recovery key and
+#            passphrase), rotates the LUKS2 passphrase, boots the recovered disk
+#            when a full install image is available, and checks zero secret leaks
+#   all      one after the other (the default)
 #
 # INSTALLER_STORE is the saved Arch packages (as for the system case), and
 # INSTALLER_VM_MEM the VM's memory (4G). Nothing is installed or downloaded on
@@ -41,9 +46,11 @@ words_name='What.?s your name'
 words_password='Choose a password'
 words_erase='Type erase'
 # The target is 40 GiB, which the installer calls 43 GB, and the bystander
-# 34 GB. The last screen names the disk again, so this is what stops the test
-# from erasing the wrong one.
+# 34 GB. The last screen names the disk again, with its exact serial and byte
+# size, so this is what stops the test from erasing the wrong one.
 words_target_size='\b43 ?GB'
+words_target_serial='tenrin-blank-02'
+words_exact_bytes='bytes'
 words_other_sizes=('\b34 ?GB' '\b52 ?GB' '\b64 ?GB') # the used case's other disks
 words_disk_refused='Can.?t be used'
 words_progress='Installing Tenrin on'
@@ -71,10 +78,10 @@ top=$(cd "$(dirname "$0")/.." && pwd)
 vm="$HOME/VMs/tenrin"
 mem=${INSTALLER_VM_MEM:-4G}
 case ${1:-all} in
-  all) cases=(text blank nvme used) ;;
-  blank | nvme | used | text) cases=("$1") ;;
+  all) cases=(text blank nvme used recovery) ;;
+  blank | nvme | used | text | recovery) cases=("$1") ;;
   *)
-    echo "usage: INSTALLER_ISO=/path/to/tenrin.iso tools/installer-vm.sh live [blank|nvme|used|text|all]" >&2
+    echo "usage: INSTALLER_ISO=/path/to/tenrin.iso tools/installer-vm.sh live [blank|nvme|used|text|recovery|all]" >&2
     exit 2
     ;;
 esac
@@ -159,6 +166,26 @@ TABLE
     --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file - "$part"
   place 1
   for raw in mbr luks; do cp --reflink=auto "$out/$raw.raw" "$out/$raw-original.raw"; done
+}
+
+# A standalone older-style encrypted disk (GPT + EFI + LUKS2 with passphrase
+# only, no recovery key) used when the recovery case runs without an existing
+# installed Tenrin disk.
+make_older_encrypted_disk() {
+  local raw="$out/older.raw" part="$out/part.img"
+  truncate -s 2G "$raw"
+  sfdisk --quiet "$raw" <<'TABLE'
+label: gpt
+start=1MiB, size=256MiB, type=U
+start=257MiB, size=1536MiB, type=L
+TABLE
+  truncate -s 256M "$part" && mkfs.fat -F 32 -n EFI "$part" > /dev/null && place 1
+  truncate -s 1536M "$part"
+  printf %s "$password" | cryptsetup luksFormat --batch-mode --type luks2 \
+    --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file - "$part"
+  place 257
+  qemu-img convert -f raw -O qcow2 "$raw" "$1"
+  rm "$raw"
 }
 
 # The stick, the target and the bystander, with an ordinary PC around them. The
@@ -319,6 +346,8 @@ answer_questions() {
   press "${password_keys[@]}" "${keys_after_second_password[@]}"
   wait_screen "$words_erase" 60 question-erase
   wait_screen "$words_target_size" 10 question-erase-disk
+  wait_screen "$words_target_serial" 10 question-erase-serial
+  wait_screen "$words_exact_bytes" 10 question-erase-bytes
   press "${keys_erase[@]}"
   wait_still
   save_screen question-erase-answered
@@ -328,6 +357,78 @@ answer_questions() {
 
 same_bytes() { # same_bytes <before> <after> <what>
   qemu-img compare -f raw -F raw "$1" "$2" || { echo "$3 changed, or could not be compared" >&2; exit 1; }
+}
+bystander_checksum() {
+  {
+    dd if="$1" bs=1M count=16 status=none
+    dd if="$1" bs=1M skip=16384 count=16 status=none
+    dd if="$1" bs=1M skip=32752 count=16 status=none
+  } | sha256sum | awk '{print $1}'
+}
+check_no_log_secrets() {
+  if grep -laF -f "$share/password" "$out"/*.log; then
+    echo "The password is in a log" >&2
+    exit 1
+  fi
+  if [[ -f $share/rotated-password ]] && grep -laF -f "$share/rotated-password" "$out"/*.log; then
+    echo "The rotated password is in a log" >&2
+    exit 1
+  fi
+  if grep -laE 'ResetPass-(One-42|Two-99|Three-77)!|[a-z]{8}(-[a-z]{8}){7}' "$out"/*.log; then
+    echo "A reset password or recovery key is in a log" >&2
+    exit 1
+  fi
+}
+
+rotated_password='TenrinRotate42'
+rotated_password_keys=(shift-t e n r i n shift-r o t a t e 4 2)
+
+# Boots the live ISO beside an encrypted Tenrin disk and an untouched bystander
+# disk, exercises recovery-key enrolment/replacement, tenrin-reset-password
+# (unlocked + locked with recovery key and passphrase), LUKS2 passphrase
+# rotation, and boots the recovered encrypted disk when a full install image is
+# provided (or carried over from the used case).
+run_recovery() {
+  local recovery_mode=fixture
+  printf %s "$rotated_password" > "$share/rotated-password"
+  if [[ -n ${INSTALLER_RECOVERY_DISK:-} ]]; then
+    cp --reflink=auto "$(realpath -e "$INSTALLER_RECOVERY_DISK")" "$out/system.qcow2"
+    recovery_mode=installed
+  elif [[ -f $results/used/system.qcow2 ]]; then
+    cp --reflink=auto "$results/used/system.qcow2" "$out/system.qcow2"
+    recovery_mode=installed
+  else
+    make_older_encrypted_disk "$out/system.qcow2"
+  fi
+  printf %s "$recovery_mode" > "$share/recovery-mode"
+
+  echo "Recovery start ($recovery_mode disk): live ISO beside encrypted Tenrin disk and bystander"
+  start_live
+  wait_shell
+  live_step recovery 300
+  no_writes keep "during recovery"
+  say 'sudo -n systemctl poweroff'
+  wait_off
+  hang_up
+
+  same_bytes "$out/stick-original.raw" "$out/stick.raw" "The stick"
+  same_bytes "$out/keep-original.raw" "$out/keep.raw" "The bystander disk"
+  [[ $(bystander_checksum "$out/keep.raw") == "$keep_sha" ]] || {
+    echo "The bystander disk checksum changed after recovery" >&2
+    exit 1
+  }
+
+  if [[ $recovery_mode == installed ]]; then
+    cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$vars"
+    echo "Second start: recovered encrypted disk unlocked with rotated passphrase"
+    start_installed recovery-second
+    wait_screen 'passphrase|password' 180 disk-prompt-rotated
+    press "${rotated_password_keys[@]}" ret
+    wait_screen '[0-9]:[0-5][0-9]' 300 desktop-recovered
+    stop_installed
+  fi
+  check_no_log_secrets
+  echo "PASS tenrin live recovery ($recovery_mode)"
 }
 
 # The stick's menu waits three seconds, so a key is pressed until it is there.
@@ -385,6 +486,13 @@ run_case() {
     dd if="$out/pattern" of="$out/keep.raw" bs=1M seek="$offset" oflag=seek_bytes conv=notrunc status=none
   done
   cp --reflink=auto "$out/keep.raw" "$out/keep-original.raw"
+  keep_sha=$(bystander_checksum "$out/keep.raw")
+  echo "bystander sha256 ($kind): $keep_sha"
+  if [[ $kind == recovery ]]; then
+    cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$out/live-vars.fd"
+    run_recovery
+    return
+  fi
   if [[ $kind == used ]]; then
     make_used_disk "$out/system.qcow2"
     make_other_disks
@@ -395,6 +503,11 @@ run_case() {
 
   if [[ $kind == text ]]; then
     try_text
+    [[ $(bystander_checksum "$out/keep.raw") == "$keep_sha" ]] || {
+      echo "The bystander disk checksum changed after text" >&2
+      exit 1
+    }
+    check_no_log_secrets
     return
   fi
   echo "First start ($kind disk): the stick"
@@ -449,6 +562,10 @@ run_case() {
   hang_up
   same_bytes "$out/stick-original.raw" "$out/stick.raw" "The stick"
   same_bytes "$out/keep-original.raw" "$out/keep.raw" "The bystander disk"
+  [[ $(bystander_checksum "$out/keep.raw") == "$keep_sha" ]] || {
+    echo "The bystander disk checksum changed after $kind" >&2
+    exit 1
+  }
   if [[ $kind == used ]]; then
     same_bytes "$out/mbr-original.raw" "$out/mbr.raw" "The disk with an MBR"
     same_bytes "$out/luks-original.raw" "$out/luks.raw" "The disk with an encrypted partition"
@@ -465,10 +582,7 @@ run_case() {
     wait_screen '[0-9]:[0-5][0-9]' 300 desktop
     stop_installed
   fi
-  if grep -laF -f "$share/password" "$out"/*.log; then
-    echo "The password is in a log" >&2
-    exit 1
-  fi
+  check_no_log_secrets
   echo "PASS tenrin live $kind"
 }
 

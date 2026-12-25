@@ -264,6 +264,7 @@ check_image() {
   found="$(xorriso -indev "$iso" -find /tenrin/packages -type f 2>/dev/null | grep -c "^'/")"
   size="$(stat -c %s "$iso")"
   expect "the installer is in the live system" test -x "$root/usr/bin/tenrin-installer"
+  expect "the password-reset recovery helper is in the live system" test -x "$root/usr/bin/tenrin-reset-password"
   expect "the live user is an ordinary one" grep -q '^live:[^:]*:1000:1000:' "$root/etc/passwd"
   expect "the live user has no password that works" no_password live
   expect "root has no password that works" no_password root
