@@ -9,8 +9,9 @@ use std::{
     process::{Command, Stdio},
 };
 use tenrin_installer::{
-    candidate, install, inventory, no_crash_dumps, offer, rehearse_watched, Disk, Folders, Moment,
-    Offer, Settings,
+    candidate, install, inventory,
+    luks::{LuksControl, OpenOptions, Passphrase, RecoveryKey, UnlockKey},
+    no_crash_dumps, offer, rehearse_watched, Disk, Folders, Moment, Offer, Settings,
 };
 
 const BOOT: &str = "tenrin-boot-01";
@@ -318,34 +319,90 @@ fn disk_rehearsal() -> Result<()> {
     }
     ensure!(check("blockdev", &["--getsize64", &fat])? == "4294967296");
     ensure!(check("blkid", &["-p", "-s", "TYPE", "-o", "value", &fat])? == "vfat");
-    check("cryptsetup", &["isLuks", "--type", "luks2", &data])?;
-    let slots = check("systemd-cryptenroll", &[&data])?;
+    let data_path = Path::new(&data);
+    let mut luks = LuksControl::system();
+    ensure!(luks.is_luks2(data_path)?, "{data} is not LUKS2");
+    let info = luks
+        .inspect(data_path)?
+        .context("LUKS2 inspection returned None")?;
+    ensure!(!info.uuid.is_empty(), "Missing LUKS2 UUID");
     ensure!(
-        slots.contains("recovery"),
-        "Expected a recovery key slot in systemd-cryptenroll output: {slots}"
+        info.has_recovery_key(),
+        "Expected a recovery key slot in LUKS2 metadata: {info:?}"
     );
     ensure!(!Path::new(&format!("/dev/mapper/tenrin-{root}")).try_exists()?);
     ensure!(!Path::new(&format!("/run/tenrin-{root}")).try_exists()?);
-    let open_and_check = |secret: &[u8], name: &str| -> Result<()> {
-        let mut child = Command::new("cryptsetup")
-            .args(["open", "--readonly", "--key-file", "-", &data, name])
-            .stdin(Stdio::piped())
-            .spawn()?;
-        let sent = child.stdin.take().unwrap().write_all(secret);
-        ensure!(
-            child.wait()?.success(),
-            "Cannot reopen encrypted volume ({name})"
-        );
-        let res = sent
-            .map_err(anyhow::Error::from)
-            .and_then(|_| verify_tree(&format!("/dev/mapper/{name}")));
-        check("cryptsetup", &["close", name])?;
-        res
-    };
-    open_and_check(&key.0, "tenrin-check")?;
+
+    let pass1 = Passphrase::from_bytes(&key.0)?;
+    let rec1 = RecoveryKey::from_secret(recovery_key)?;
+    let open_and_check =
+        |luks: &mut LuksControl, unlock: UnlockKey<'_>, name: &str| -> Result<()> {
+            let vol = luks.open(data_path, name, unlock, OpenOptions { readonly: true })?;
+            let res = verify_tree(vol.path().to_str().context("non-UTF-8 mapper path")?);
+            let closed = luks.close(vol.name());
+            res.and(closed)
+        };
+    open_and_check(&mut luks, UnlockKey::Passphrase(&pass1), "tenrin-check")?;
+    open_and_check(
+        &mut luks,
+        UnlockKey::RecoveryKey(&rec1),
+        "tenrin-check-recovery",
+    )?;
+
+    // Verify key rotation (verify-before-remove) and USB repair unlock on the
+    // real encrypted VM partition.
+    let mut key2_buf = Secret([0; 32]);
+    fs::File::open("/dev/urandom")?.read_exact(&mut key2_buf.0)?;
+    let pass2 = Passphrase::from_bytes(&key2_buf.0)?;
+    drop(key2_buf);
+    let rotated = luks.rotate_passphrase(data_path, &pass1, &pass2)?;
+    ensure!(
+        !rotated.added_slots.is_empty(),
+        "Expected a new keyslot after passphrase rotation"
+    );
+    ensure!(
+        !luks.test_key(data_path, UnlockKey::Passphrase(&pass1))?,
+        "Old passphrase still unlocked after rotation"
+    );
+    ensure!(
+        luks.test_key(data_path, UnlockKey::Passphrase(&pass2))?,
+        "New passphrase failed after rotation"
+    );
+    drop(pass1);
     drop(key);
-    open_and_check(recovery_key.bytes(), "tenrin-check-recovery")?;
-    drop(recovery_key);
+
+    let rec2 = luks.rotate_recovery_key(data_path, UnlockKey::Passphrase(&pass2))?;
+    ensure!(
+        !luks.test_key(data_path, UnlockKey::RecoveryKey(&rec1))?,
+        "Old recovery key still unlocked after rotation"
+    );
+    ensure!(
+        luks.test_key(data_path, UnlockKey::RecoveryKey(&rec2))?,
+        "New recovery key failed after rotation"
+    );
+    drop(rec1);
+
+    // Exercise USB repair unlock path with the rotated recovery key and clean close.
+    let repair_vol = luks.repair_open_with_key(
+        data_path,
+        "tenrin-repair-check",
+        UnlockKey::RecoveryKey(&rec2),
+    )?;
+    let tree_ok = verify_tree(
+        repair_vol
+            .path()
+            .to_str()
+            .context("non-UTF-8 repair mapper path")?,
+    );
+    luks.close(repair_vol.name())?;
+    tree_ok?;
+    drop(pass2);
+    drop(rec2);
+    ensure!(
+        ours()? == before,
+        "Left behind after LUKS2 checks: {:?}",
+        ours()?
+    );
     Ok(())
 }
 
