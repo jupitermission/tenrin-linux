@@ -860,6 +860,14 @@ impl<'a> App<'a> {
                 "Everything on this disk will be gone for good. Now, it {now}. No other disk is touched."
             ),
         );
+        if let Some(chosen) = &self.disk {
+            body.push(Line::new("Model: ", Tone::Quiet).and(&chosen.name(), Tone::Plain));
+            body.push(Line::new("Serial: ", Tone::Quiet).and(&chosen.serial_words(), Tone::Plain));
+            body.push(
+                Line::new("Size: ", Tone::Quiet).and(&chosen.exact_size_words(), Tone::Plain),
+            );
+            body.push(Line::blank());
+        }
         body.push(Line::new("Type erase and press Enter", Tone::Here));
         body.push(draw.text(&self.erase, true));
         Page {
@@ -1250,7 +1258,11 @@ mod tests {
         let mut fake = Fake(seen.clone());
         let mut app = App::new(&mut fake);
         to_the_last(&mut app);
-        assert!(shown(&app).contains("Erase Model, 34 GB (serial ends two) and install Tenrin?"));
+        let confirm = shown(&app);
+        assert!(confirm.contains("Erase Model, 34 GB (serial ends two) and install Tenrin?"));
+        assert!(confirm.contains("Model: Model"));
+        assert!(confirm.contains("Serial: two"));
+        assert!(confirm.contains("Size: 34 GB (34,359,738,368 bytes)"));
         press(&mut app, &[Key::Enter]);
         assert!(shown(&app).contains("! Type the word erase first"));
         assert!(seen.borrow().installs.is_empty());

@@ -3,6 +3,7 @@ use anyhow::{ensure, Context, Result};
 use std::{collections::HashSet, fs, os::unix::fs::PermissionsExt, path::Path};
 
 /// The folders on the stick. Nothing is fetched from anywhere else.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Folders {
     /// Arch's packages, each with its signature.
     pub arch: String,

@@ -21,6 +21,9 @@ fn answer(t: &mut Terminal) {
     t.press("open sesame\r");
     t.press("open sesame\r");
     t.see("Erase Harbour T7, 512 GB and install Tenrin?");
+    t.see("Model: Harbour T7");
+    t.see("Serial: 2");
+    t.see("Size: 512 GB (512,110,190,592 bytes)");
 }
 
 #[test]
@@ -69,7 +72,7 @@ fn answers_goes_back_and_installs() {
 
     // Smaller, then larger.
     for (columns, rows, words) in [
-        (34, 18, "512 GB and install Tenrin?"),
+        (34, 18, "Size: 512 GB (512,110,190,592 bytes)"),
         (20, 10, "Type erase and press Enter"),
         (120, 40, "Erase Harbour T7, 512 GB and install Tenrin?"),
     ] {

@@ -19,8 +19,10 @@ mod describe;
 mod erase;
 mod files;
 mod guard;
+pub mod journal;
 #[cfg(not(feature = "rehearsal-hooks"))]
 mod live;
+pub mod machine;
 mod packages;
 #[cfg(feature = "rehearsal-hooks")]
 mod preview;
@@ -59,27 +61,27 @@ const GIB: u64 = 1 << 30;
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub struct Disk {
-    path: String,
+    pub path: String,
     #[serde(rename = "maj:min")]
-    device: String,
-    serial: Option<String>,
-    model: Option<String>,
-    wwn: Option<String>,
-    size: u64,
+    pub device: String,
+    pub serial: Option<String>,
+    pub model: Option<String>,
+    pub wwn: Option<String>,
+    pub size: u64,
     #[serde(rename = "type")]
-    kind: String,
-    ro: bool,
-    fstype: Option<String>,
-    pttype: Option<String>,
+    pub kind: String,
+    pub ro: bool,
+    pub fstype: Option<String>,
+    pub pttype: Option<String>,
     /// The file system's own ID, and the ISO's on the stick.
-    uuid: Option<String>,
+    pub uuid: Option<String>,
     /// How it is connected, such as usb.
-    tran: Option<String>,
+    pub tran: Option<String>,
     /// What a partition says it is for.
-    parttype: Option<String>,
-    mountpoints: Vec<Option<String>>,
+    pub parttype: Option<String>,
+    pub mountpoints: Vec<Option<String>>,
     #[serde(default)]
-    children: Vec<Disk>,
+    pub children: Vec<Disk>,
 }
 #[derive(Deserialize)]
 struct Inventory {
@@ -361,13 +363,13 @@ fn holders(device: &str) -> Result<Vec<String>> {
 
 /// Where a partition goes. Start and size are in bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Slot {
-    id: String,
-    start: u64,
-    size: u64,
+pub struct Slot {
+    pub id: String,
+    pub start: u64,
+    pub size: u64,
 }
 
-fn layout(disk_size: u64, esp: &Uuid, root: &Uuid) -> [Slot; 2] {
+pub(crate) fn layout(disk_size: u64, esp: &Uuid, root: &Uuid) -> [Slot; 2] {
     // The last MiB is left for the spare copy of the partition table.
     let end = disk_size / MIB * MIB - MIB;
     let start = MIB + 4 * GIB;
@@ -597,7 +599,7 @@ fn read_table_again(file: &File) -> Result<()> {
 /// give a partition another number when it reads the table again, and may list
 /// them in another order, so those two things are passed over. Everything else
 /// counts, the number of the whole disk among it.
-fn unchanged(before: &Disk, now: &Disk) -> bool {
+pub(crate) fn unchanged(before: &Disk, now: &Disk) -> bool {
     fn plain(parts: &[Disk]) -> Vec<Disk> {
         let mut parts = parts
             .iter()
@@ -876,7 +878,8 @@ fn enrol_recovery_key(device: &str, key: &[u8]) -> Result<Secret> {
 /// `no_crash_dumps` before filling it.
 pub fn rehearse(d: &Disk, boot: &str, confirmation: &str, key: &[u8]) -> Result<Installed> {
     let job = Job::rehearsal(d, boot, confirmation, key);
-    step(job, &mut |_| Ok(()), |_, _| Ok(()))
+    let mut journal = journal::Journal::null();
+    step(job, &mut |_| Ok(()), &mut journal, |_, _, _| Ok(()))
 }
 
 /// The same step, stopping at each moment for the test to look or to fail.
@@ -889,7 +892,8 @@ pub fn rehearse_watched(
     watch: Watch,
 ) -> Result<Installed> {
     let job = Job::rehearsal(d, boot, confirmation, key);
-    step(job, watch, |_, _| Ok(()))
+    let mut journal = journal::Journal::null();
+    step(job, watch, &mut journal, |_, _, _| Ok(()))
 }
 
 /// The prepared disk, unlocked and still held, as the next step gets it.
@@ -909,15 +913,24 @@ struct Job<'a> {
     confirmation: &'a str,
     key: &'a [u8],
     tell: progress::Tell<'a>,
+    esp: Uuid,
+    root: Uuid,
+    slots: [Slot; 2],
 }
 impl<'a> Job<'a> {
     fn rehearsal(disk: &'a Disk, boot: &'a str, confirmation: &'a str, key: &'a [u8]) -> Self {
+        let esp = Uuid::new_v4();
+        let root = Uuid::new_v4();
+        let slots = layout(disk.size, &esp, &root);
         Self {
             disk,
             target: Target::Rehearsal { boot },
             confirmation,
             key,
             tell: &|_| (),
+            esp,
+            root,
+            slots,
         }
     }
 }
@@ -927,7 +940,8 @@ impl<'a> Job<'a> {
 fn step(
     job: Job,
     watch: Watch,
-    next: impl FnOnce(Open, &mut Vec<Made>) -> Result<()>,
+    journal: &mut journal::Journal,
+    next: impl FnOnce(Open, &mut Vec<Made>, &mut journal::Journal) -> Result<()>,
 ) -> Result<Installed> {
     let Job {
         disk: d,
@@ -935,7 +949,11 @@ fn step(
         confirmation,
         key,
         tell,
+        esp,
+        root,
+        slots,
     } = job;
+    let id = d.identity();
     no_crash_dumps()?;
     secure_boot_off()?;
     ensure!(
@@ -943,20 +961,53 @@ fn step(
         "Confirmation and passphrase required"
     );
     ensure!(target.look()? == *d, "Disk selection changed");
-    let esp = Uuid::new_v4();
-    let root = Uuid::new_v4();
-    let held = partition(d, &target, layout(d.size, &esp, &root), watch, tell)?;
+    journal.step(
+        journal::Phase::Execute,
+        "partition",
+        journal::Outcome::Started,
+        id.as_ref(),
+        None,
+    );
+    let held = partition(d, &target, slots, watch, tell)?;
+    journal.step(
+        journal::Phase::Execute,
+        "partition",
+        journal::Outcome::Ok,
+        id.as_ref(),
+        None,
+    );
 
     let root_claim = claim(&held.root.path, &held.root.device)?;
     let esp_claim = claim(&held.esp.path, &held.esp.device)?;
     watch(Moment::PartitionClaimed)?;
     held.check()?;
     drop(esp_claim);
+    journal.step(
+        journal::Phase::Execute,
+        "mkfs-fat",
+        journal::Outcome::Started,
+        id.as_ref(),
+        None,
+    );
     run("mkfs.fat", &["-F", "32", &held.esp.path], None)?;
+    journal.step(
+        journal::Phase::Execute,
+        "mkfs-fat",
+        journal::Outcome::Ok,
+        id.as_ref(),
+        None,
+    );
 
     let mut esp_claim = Some(claim(&held.esp.path, &held.esp.device)?);
     held.check()?;
     drop(root_claim);
+    journal.step(
+        journal::Phase::Execute,
+        "luks-format",
+        journal::Outcome::Started,
+        id.as_ref(),
+        None,
+    );
     run(
         "cryptsetup",
         &[
@@ -970,21 +1021,70 @@ fn step(
         ],
         Some(key),
     )?;
+    journal.step(
+        journal::Phase::Execute,
+        "luks-format",
+        journal::Outcome::Ok,
+        id.as_ref(),
+        None,
+    );
+    journal.step(
+        journal::Phase::Execute,
+        "recovery-key",
+        journal::Outcome::Started,
+        id.as_ref(),
+        None,
+    );
     let recovery_key = enrol_recovery_key(&held.root.path, key)?;
+    journal.step(
+        journal::Phase::Execute,
+        "recovery-key",
+        journal::Outcome::Ok,
+        id.as_ref(),
+        None,
+    );
 
     let mut made = vec![];
     let map = format!("tenrin-{root}");
+    journal.step(
+        journal::Phase::Execute,
+        "btrfs-layout",
+        journal::Outcome::Started,
+        id.as_ref(),
+        None,
+    );
     let result = fill(&held.root, &map, key, &mut made, watch).and_then(|()| {
+        journal.step(
+            journal::Phase::Execute,
+            "btrfs-layout",
+            journal::Outcome::Ok,
+            id.as_ref(),
+            None,
+        );
         let open = Open {
             esp: &held.esp,
             root: &held.root,
             map: &map,
             esp_claim: &mut esp_claim,
         };
-        next(open, &mut made)
+        next(open, &mut made, journal)
     });
     clean_up(result, &made, remove)?;
+    journal.step(
+        journal::Phase::Execute,
+        "flush",
+        journal::Outcome::Started,
+        id.as_ref(),
+        None,
+    );
     held.flush()?;
+    journal.step(
+        journal::Phase::Execute,
+        "flush",
+        journal::Outcome::Ok,
+        id.as_ref(),
+        None,
+    );
     Ok(Installed {
         esp,
         root,

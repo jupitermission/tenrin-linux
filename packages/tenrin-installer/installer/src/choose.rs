@@ -106,7 +106,7 @@ pub(crate) fn chosen(identity: &Identity) -> Result<Disk> {
     pick(&choices()?, identity)
 }
 
-fn pick(choices: &Choices, identity: &Identity) -> Result<Disk> {
+pub(crate) fn pick(choices: &Choices, identity: &Identity) -> Result<Disk> {
     let same = |d: &&Disk| d.identity().as_ref() == Some(identity);
     let mut found = choices.offered.iter().filter(same);
     if let (Some(disk), None) = (found.next(), found.next()) {
