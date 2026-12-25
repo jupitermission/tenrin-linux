@@ -293,7 +293,28 @@ recovery)
       rm -rf /run/tenrin-recovery-test
     ' || true
   }
-  trap 'cleanup_recovery; finish' EXIT
+  finish_recovery() {
+    local rc=$?
+    cleanup_recovery
+    if (( rc == 0 )); then echo "TENRIN-LIVE-$number-PASS"; else echo "TENRIN-LIVE-$number-FAIL ($step)"; fi
+  }
+  trap finish_recovery EXIT
+
+  # Store test reset passwords in root-only files so sudo's audit log and
+  # serial output never receive them via command arguments.
+  sudo -n python3 - "$work" <<'PY'
+import os, pathlib, sys
+work = pathlib.Path(sys.argv[1])
+for name, val in [
+    ("pw1", "ResetPass-One-42!"),
+    ("pw2", "ResetPass-Two-99!"),
+    ("pw3", "ResetPass-Three-77!"),
+    ("pw_bad", "WrongPass-000!"),
+]:
+    p = work / name
+    p.write_text(val)
+    os.chmod(p, 0o600)
+PY
 
   if [[ $mode == fixture ]]; then
     # Populate an older-style Btrfs /@ root with user ada and chpasswd inside
@@ -359,11 +380,13 @@ recovery)
     sudo -n cryptsetup open --test-passphrase --key-file "$work/rk1" "$root"
 
   verify_ada_password() {
-    local dev=$1 want=$2 reject=$3
-    sudo -n python3 - "$dev" "$want" "$reject" <<'PY'
+    local dev=$1 want_file=$2 reject_file=$3
+    sudo -n python3 - "$dev" "$want_file" "$reject_file" <<'PY'
 import ctypes, os, subprocess, sys, tempfile
 
-dev, want, reject = sys.argv[1], sys.argv[2].encode(), sys.argv[3].encode()
+dev, want_file, reject_file = sys.argv[1], sys.argv[2], sys.argv[3]
+want = open(want_file, "rb").read().strip()
+reject = open(reject_file, "rb").read().strip()
 mnt = tempfile.mkdtemp(prefix="tenrin-verify-", dir="/run/tenrin-recovery-test")
 try:
     subprocess.run(["mount", "-o", "ro,subvol=/@", dev, mnt], check=True)
@@ -390,28 +413,36 @@ PY
   # 2. Unlock with recovery key and run tenrin-reset-password on the unlocked mapper.
   check "open encrypted partition with recovery key" \
     sudo -n cryptsetup open --key-file "$work/rk1" "$root" tenrin-rec-open
+  # shellcheck disable=SC2016 # inner bash expands $1
   check "tenrin-reset-password updates ada on unlocked mapper" sudo -n bash -euo pipefail -c '
-    printf "ResetPass-One-42!\nResetPass-One-42!\n" | tenrin-reset-password --device /dev/mapper/tenrin-rec-open --user ada
-  '
+    pw=$(cat "$1")
+    printf "%s\n%s\n" "$pw" "$pw" | tenrin-reset-password --device /dev/mapper/tenrin-rec-open --user ada
+  ' _ "$work/pw1"
   check "no leftover reset mounts after unlocked reset" same "$(find /run -maxdepth 1 -name 'tenrin-reset-*' -printf '%p\n')" ""
-  check "ada shadow hash matches ResetPass-One-42!" verify_ada_password /dev/mapper/tenrin-rec-open "ResetPass-One-42!" "WrongPass-000!"
+  check "ada shadow hash matches first reset password" verify_ada_password /dev/mapper/tenrin-rec-open "$work/pw1" "$work/pw_bad"
   check "close unlocked mapper" sudo -n cryptsetup close tenrin-rec-open
 
   # Helper that drives interactive tenrin-reset-password on a locked partition over a PTY.
   pty_reset_locked() {
-    local unlock_file=$1 new_pw=$2
-    sudo -n python3 - "$root" "$unlock_file" "$new_pw" <<'PY'
-import os, pty, select, subprocess, sys, time
+    local unlock_file=$1 new_pw_file=$2
+    sudo -n python3 - "$root" "$unlock_file" "$new_pw_file" <<'PY'
+import fcntl, os, pty, select, subprocess, sys, termios, time
 
-root, unlock_file, new_pw = sys.argv[1], sys.argv[2], sys.argv[3].encode()
+root, unlock_file, new_pw_file = sys.argv[1], sys.argv[2], sys.argv[3]
 unlock_secret = open(unlock_file, "rb").read().strip()
+new_pw = open(new_pw_file, "rb").read().strip()
 
 master, slave = pty.openpty()
+def make_ctty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
 proc = subprocess.Popen(
     ["/usr/bin/tenrin-reset-password", "--device", root, "--user", "ada"],
     stdin=slave,
     stdout=slave,
     stderr=slave,
+    preexec_fn=make_ctty,
     close_fds=True,
 )
 os.close(slave)
@@ -445,6 +476,8 @@ try:
                 stage = 3
         if proc.poll() is not None:
             break
+    if proc.poll() is None:
+        proc.kill()
     rc = proc.wait(timeout=30)
 finally:
     os.close(master)
@@ -456,19 +489,19 @@ PY
 
   # 3. Locked-partition reset via recovery key, then via disk passphrase.
   check "tenrin-reset-password unlocks locked partition with recovery key and resets ada" \
-    pty_reset_locked "$work/rk1" "ResetPass-Two-99!"
+    pty_reset_locked "$work/rk1" "$work/pw2"
   check "no leftover reset mapping or mount after recovery-key reset" same \
     "$(find /run /dev/mapper -maxdepth 1 -name 'tenrin-reset-*' -printf '%p\n' 2>/dev/null)" ""
   sudo -n cryptsetup open --key-file "$work/rk1" "$root" tenrin-rec-check
-  check "ada shadow hash matches ResetPass-Two-99!" verify_ada_password /dev/mapper/tenrin-rec-check "ResetPass-Two-99!" "ResetPass-One-42!"
+  check "ada shadow hash matches second reset password" verify_ada_password /dev/mapper/tenrin-rec-check "$work/pw2" "$work/pw1"
   sudo -n cryptsetup close tenrin-rec-check
 
   check "tenrin-reset-password unlocks locked partition with disk passphrase and resets ada" \
-    pty_reset_locked /mnt/tenrin/password "ResetPass-Three-77!"
+    pty_reset_locked /mnt/tenrin/password "$work/pw3"
   check "no leftover reset mapping or mount after passphrase reset" same \
     "$(find /run /dev/mapper -maxdepth 1 -name 'tenrin-reset-*' -printf '%p\n' 2>/dev/null)" ""
   sudo -n cryptsetup open --key-file /mnt/tenrin/password "$root" tenrin-rec-check
-  check "ada shadow hash matches ResetPass-Three-77!" verify_ada_password /dev/mapper/tenrin-rec-check "ResetPass-Three-77!" "ResetPass-Two-99!"
+  check "ada shadow hash matches third reset password" verify_ada_password /dev/mapper/tenrin-rec-check "$work/pw3" "$work/pw2"
   sudo -n cryptsetup close tenrin-rec-check
 
   # 4. Recovery-key replacement (rotation) via tenrin recovery-key replace.
