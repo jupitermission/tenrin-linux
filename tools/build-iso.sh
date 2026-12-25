@@ -295,8 +295,9 @@ inside() {
   step downloads "set -e; say_downloads" || return 1
   # A full update first: installing archiso alone onto an older save point
   # would be a partial upgrade, which Arch doesn't support.
-  # --overwrite: see tests/vm-session/system.sh; only that save point needs it.
-  step tools "pacman -Syu --noconfirm --needed --disable-download-timeout --overwrite /usr/bin/voxtype archiso" || return 1
+  # --overwrite and --ask=4: see tests/vm-session/system.sh; only that save
+  # point needs them (voxtype file ownership and hyprland/aquamarine swap).
+  step tools "pacman -Syu --noconfirm --ask=4 --needed --disable-download-timeout --overwrite /usr/bin/voxtype archiso" || return 1
 
   # Trust Tenrin's key for this build only (the VM goes back to its save
   # point). From the repository's committed copy, so out/ can't vouch for
