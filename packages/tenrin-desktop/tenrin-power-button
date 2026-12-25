@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+# tenrin-power-button: keeps systemd from shutting down at once when the power
+# button is pressed, so the desktop can ask apps to close first (tenrin-leave).
+# Ends with the desktop, however that ends, and the button is systemd's again.
+set -euo pipefail
+
+lock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.lock"
+desktop=""
+# This can start before Hyprland has written its number down, and systemd can
+# refuse while the computer is still starting. So ask again for half a minute.
+for _ in {1..150}; do
+  if [[ -z $desktop ]]; then
+    { read -r desktop <"$lock"; } 2>/dev/null || desktop=""
+    [[ $desktop =~ ^[0-9]+$ ]] || { desktop=""; sleep 0.2; continue; }
+  fi
+  kill -0 "$desktop" 2>/dev/null || exit 0
+  systemd-inhibit --what=handle-power-key --mode=block --who=Tenrin \
+    --why="Asks apps to close before shutting down" \
+    tail --pid="$desktop" -f /dev/null 2>/dev/null || true
+  sleep 0.2
+done
+echo "tenrin-power-button: the button shuts down at once, without asking apps to close" >&2

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# tenrin-start-desktop: what greetd runs, straight after the disk's password or
+# after signing in. Ask the running start-up program (tenrin-unlock) to hand its
+# lit DRM screen over via CLOSEFB, then tell Hyprland (AQ_SPLASH_ADOPT=1) to
+# keep that exact picture until the desktop has its own overlay ready. With no
+# cover (as after a text prompt), the desktop starts as it always has.
+set -euo pipefail
+
+# Left by an earlier desktop: this one's bar and wallpaper aren't there yet.
+if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
+  rm -f "$XDG_RUNTIME_DIR"/tenrin-{bar-ready,wallpaper-ready,cover-shown}
+fi
+if /usr/lib/tenrin/tenrin-unlock --handoff || /usr/lib/tenrin/tenrin-cover --covered; then
+  export AQ_SPLASH_ADOPT=1
+fi
+/usr/lib/tenrin/tenrin-cover front || true
+exec start-hyprland

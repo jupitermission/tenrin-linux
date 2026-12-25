@@ -1,0 +1,286 @@
+# Tenrin default settings for Noctalia (layer 1 -> layer 2).
+#
+# Noctalia merges every *.toml file in ~/.config/noctalia/ in alphabetical
+# order, then applies GUI edits from ~/.local/state/noctalia/settings.toml.
+# Put your own manual overrides in ~/.config/noctalia/99-custom.toml: Tenrin
+# never overwrites that file.
+
+[shell]
+# JetBrains Mono (+ Symbols Nerd Font fallback) for shell chrome.
+font_family = "JetBrains Mono"
+# Sharp square surfaces across the shell (active workspace badge keeps subtle rounding).
+corner_radius_scale = 0.0
+# New users land straight on the desktop without a first-run wizard.
+setup_wizard_enabled = false
+# Noctalia provides the desktop's polkit authentication prompt.
+polkit_agent = true
+# Stay quiet and offline-first by default.
+telemetry_enabled = false
+external_ip_enabled = false
+clipboard_enabled = true
+
+[shell.panel]
+transparency_mode = "glass"
+borders = true
+border_color = "primary"
+border_width = 1.0
+shadow = false
+
+[plugins]
+enabled = [ "tenrin/bar-toggles", "tenrin/drives", "tenrin/menus", "noctalia/wallhaven" ]
+auto_update = "none"
+
+[[plugins.source]]
+name = "tenrin"
+kind = "path"
+location = "/usr/share/tenrin/noctalia-plugins"
+enabled = true
+
+[bar]
+order = [ "default" ]
+
+[bar.default]
+enabled = true
+position = "top"
+reserve_space = true
+thickness = 30
+margin_ends = 0
+margin_edge = 0
+margin_opposite_edge = 0
+padding = 10
+widget_spacing = 8
+radius = 0
+concave_edge_corners = false
+background_opacity = 0.95
+compositor_blur = true
+border = "outline_variant"
+border_width = 0.0
+shadow = false
+capsule = false
+start = [ "tenrin-command", "workspaces" ]
+center = [ "tenrin-caffeine", "tenrin-dnd", "clock", "nightlight", "tenrin-sudoless" ]
+end = [ "tenrin-drives", "notifications", "battery", "brightness", "volume", "network", "bluetooth" ]
+
+[widget.tenrin-command]
+type = "custom_button"
+custom_image = "/usr/share/tenrin/identity/core-ivory.svg"
+custom_image_colorize = true
+icon_color = "primary"
+scale = 0.85
+tooltip = "Command Bar"
+
+[widget.tenrin-command.actions]
+left = "exec tenrin-commandbar toggle"
+
+[widget.workspaces]
+style = "regular"
+capsule_radius = 4.0
+show_labels = true
+label_source = "id"
+hide_when_empty = false
+active_pill_size = 1.3
+inactive_pill_size = 1.0
+focused_color = "primary"
+occupied_color = "surface_container_high"
+empty_color = "surface"
+
+[widget.tenrin-caffeine]
+type = "tenrin/bar-toggles:caffeine"
+
+[widget.tenrin-dnd]
+type = "tenrin/bar-toggles:dnd"
+
+[widget.clock]
+format = "{:%a %d %b · %I:%M%p}"
+tooltip_format = "{:%A, %d %B %Y}"
+
+[widget.clock.actions]
+left = "panel-toggle tenrin/menus:calendar"
+
+[widget.tenrin-sudoless]
+type = "tenrin/bar-toggles:sudoless"
+
+# There only while a drive is plugged in.
+[widget.tenrin-drives]
+type = "tenrin/drives:bar"
+
+[widget.notifications]
+hide_when_no_unread = false
+
+[widget.battery]
+display_mode = "glyph"
+show_label = false
+
+[widget.battery.actions]
+left = "panel-toggle tenrin/menus:controls battery"
+
+[widget.brightness]
+show_glyph = true
+show_label = false
+show_when_unavailable = true
+
+[widget.brightness.actions]
+left = "panel-toggle tenrin/menus:controls brightness"
+
+[widget.volume]
+show_glyph = true
+show_label = false
+
+[widget.volume.actions]
+left = "panel-toggle tenrin/menus:controls volume"
+
+[widget.network]
+show_label = false
+
+[widget.network.actions]
+left = "panel-toggle tenrin/menus:controls network"
+
+[widget.bluetooth]
+show_label = false
+
+[widget.bluetooth.actions]
+left = "panel-toggle tenrin/menus:controls bluetooth"
+
+[notification]
+enable_daemon = true
+
+# Noctalia's own power menu, which its control centre still opens. Super + Escape
+# opens Tenrin's (noctalia-plugins/menus).
+[[shell.session.actions]]
+action = "command"
+command = "tenrin-lock"
+label = "Lock"
+glyph = "lock"
+shortcut = "1"
+
+[[shell.session.actions]]
+action = "command"
+command = "tenrin-leave signout"
+label = "Log out"
+glyph = "logout"
+shortcut = "2"
+
+# The screen locks before it sleeps (config/hypr/hypridle.conf).
+[[shell.session.actions]]
+action = "command"
+command = "systemctl suspend"
+label = "Lock & Suspend"
+glyph = "player-pause"
+shortcut = "3"
+
+[[shell.session.actions]]
+action = "command"
+command = "tenrin-leave reboot"
+label = "Restart"
+glyph = "reload"
+shortcut = "4"
+
+[[shell.session.actions]]
+action = "command"
+command = "tenrin-leave poweroff"
+label = "Shut down"
+glyph = "power"
+variant = "destructive"
+shortcut = "5"
+
+# Tenrin has a lock screen of its own (tenrin-lock), so Noctalia's is off.
+[lockscreen]
+enabled = false
+
+[idle]
+behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
+
+# 5 minutes: lock the session.
+[idle.behavior.lock]
+action = "command"
+command = "tenrin-lock"
+enabled = true
+timeout = 300.0
+
+# 10 minutes (or 5 minutes after manual lock): turn the screen off.
+[idle.behavior.screen-off]
+action = "screen_off"
+enabled = true
+timeout = 600.0
+locked_timeout = 300.0
+
+# Leave auto-suspend off by default; users can enable it in Settings.
+# (It locks first: see config/hypr/hypridle.conf.)
+[idle.behavior.lock-and-suspend]
+action = "command"
+command = "systemctl suspend"
+enabled = false
+timeout = 900.0
+
+[wallpaper]
+enabled = true
+# The picker's folder, and where Wallhaven's downloads go.
+directory = "~/Pictures/Wallpapers"
+
+# Until you choose your own.
+[wallpaper.default]
+path = "/usr/share/tenrin/wallpapers/dark-waters.webp"
+
+[theme]
+mode = "dark"
+shell_mode = "follow"
+source = "custom"
+custom_palette = "Matte-Black"
+# Used if the Matte Black theme's file goes missing.
+builtin = "Tokyo-Night"
+sync_color_scheme = true
+
+[theme.templates]
+enable_builtin_templates = true
+builtin_ids = [ "foot", "btop", "gtk3", "gtk4", "qt" ]
+enable_community_templates = false
+
+[theme.templates.user.hyprland]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/hyprland.lua"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/hyprland.lua"
+post_hook = "if [ -n \"${HYPRLAND_INSTANCE_SIGNATURE:-}\" ]; then hyprctl reload >/dev/null 2>&1 || true; fi"
+
+[theme.templates.user.neovim]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/neovim.lua"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/nvim/colors/tenrin.lua"
+
+[theme.templates.user.tenrin-ui]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/tenrin-ui.json"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/tenrin-ui.json"
+
+[theme.templates.user.flea]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/flea.toml"
+output_path = "$XDG_CONFIG_HOME/flea/colors.toml"
+
+[theme.templates.user.foot-live]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/foot-live.env"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/foot-live.env"
+post_hook = "/usr/lib/tenrin/tenrin-recolour-foot"
+
+[theme.templates.user.about-mark]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/about-mark.svg"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/about-mark.svg"
+
+[theme.templates.user.lock]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/lock.conf"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/lock.conf"
+
+[theme.templates.user.lock-finger]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/lock-finger.svg"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/lock-finger.svg"
+
+[theme.templates.user.capture]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/capture.env"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/capture.env"
+
+[theme.templates.user.satty]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/satty.toml"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/satty.toml"
+
+[theme.templates.user.satty-css]
+input_path = "$XDG_DATA_HOME/tenrin/defaults/noctalia/templates/satty.css"
+output_path = "$XDG_DATA_HOME/tenrin/current/theme/satty.css"
+
+[weather]
+# No unsolicited network requests until the user opts in.
+enabled = false

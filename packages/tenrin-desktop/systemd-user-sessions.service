@@ -1,0 +1,13 @@
+# systemd's own unit, without waiting for the network: that held the desktop back
+# while Wi-Fi started. A home on another computer still comes first
+# (remote-fs.target). A whole copy, because a drop-in can't take away an After=.
+[Unit]
+Description=Permit User Sessions
+Documentation=man:systemd-user-sessions.service(8)
+After=remote-fs.target nss-user-lookup.target home.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/systemd/systemd-user-sessions start
+ExecStop=/usr/lib/systemd/systemd-user-sessions stop

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# tenrin-signin: what greetd runs after signing out, or if the desktop stops.
+# Tenrin's own sign-in screen (tenrin-signin-screen, in tenrin-plymouth) asks
+# for the password. If it can't, the same question comes in plain text, so
+# there is always a way in, and never one without the password.
+#
+# Always plain text: sudo touch /etc/tenrin/signin-text
+set -uo pipefail
+
+desktop=(systemd-cat --identifier=tenrin-desktop /usr/lib/tenrin/tenrin-start-desktop)
+screen=/usr/lib/tenrin/tenrin-signin-screen
+# If the start-up screen is still holding DRM master, let it hand off cleanly first.
+/usr/lib/tenrin/tenrin-unlock --handoff 2>/dev/null || true
+user=""
+[[ ! -r /etc/tenrin/signin-user ]] || user="$(tr -d '[:space:]' </etc/tenrin/signin-user)"
+
+if [[ -n $user && ! -e /etc/tenrin/signin-text ]]; then
+  # What it says goes to the journal, not over the picture.
+  systemd-cat --identifier=tenrin-signin "$screen" "$user" "${desktop[@]}" && exit 0
+fi
+"$screen" --release # the text may be hidden, or behind another picture
+clear
+exec agreety --cmd "${desktop[*]}"

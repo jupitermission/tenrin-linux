@@ -1,0 +1,48 @@
+# Maintainer: The Tenrin Project
+#
+# Tenrin's own start-up screen: the disk password, drawn by a program in the
+# start-up files that hands the password to systemd, then the cover that stays
+# up until the desktop is ready, the sign-in screen for after signing out, and the
+# screen shown while shutting down. Plymouth is not used.
+#
+# Builds from a tarball of the committed source, made by ./make-source.sh
+# (run it first), so the package always matches the commit it was built from.
+
+pkgname=tenrin-plymouth
+pkgver=0.10.0
+pkgrel=2
+pkgdesc="Tenrin's own start-up and shutdown screens for Tenrin Linux, an Arch-based distribution: the single start-up and disk password program, desktop fade, sign-in and shutdown screens"
+arch=('x86_64')
+url="https://github.com/jupitermission/tenrin-linux"
+license=('MIT')
+depends=(
+  'cairo' 'pango' 'glib2' 'fontconfig' 'ttf-jetbrains-mono'
+  'libdrm' 'libxkbcommon' 'libx11' 'xkeyboard-config' 'wayland'
+  'systemd' 'mkinitcpio'
+)
+optdepends=('greetd: the sign-in screen'
+            'tenrin-cli: knowing when a restart may fail'
+            'libnotify: asking before such a restart'
+            'foot: repairing the start-up files')
+makedepends=('gcc' 'make' 'pkgconf' 'librsvg' 'wayland-protocols' 'wlr-protocols')
+source=("${pkgname}-${pkgver}.tar.gz")
+# Made locally from a commit, not downloaded, so there is no fixed checksum.
+sha256sums=('SKIP')
+
+_src="${pkgname}-${pkgver}/packages/tenrin-plymouth"
+
+build() {
+  make -C "$srcdir/$_src"
+}
+
+check() {
+  make -C "$srcdir/$_src" check
+}
+
+package() {
+  make -C "$srcdir/$_src" DESTDIR="$pkgdir" install
+  install -Dm644 "$srcdir/${pkgname}-${pkgver}/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$srcdir/${pkgname}-${pkgver}/assets/icons/lucide/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE.lucide"
+}

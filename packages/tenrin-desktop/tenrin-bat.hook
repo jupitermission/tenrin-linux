@@ -1,0 +1,15 @@
+# Puts Tenrin's bat theme together, for every user. bat reads themes only from a
+# prepared file, which is tied to its version: made again when bat updates.
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/bin/bat
+Target = usr/share/tenrin/defaults/bat/themes/*
+
+[Action]
+Description = Preparing Tenrin's colours for code in the terminal...
+When = PostTransaction
+Depends = bat
+Exec = /usr/bin/bat cache --build --source /usr/share/tenrin/defaults/bat --target /var/cache/tenrin/bat

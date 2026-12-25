@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# tenrin-signin-config: sets up signing in (as root). The disk's password leads
+# straight to the desktop; after signing out, or if the desktop stops, Tenrin's
+# sign-in screen (tenrin-signin) asks for the person's own.
+#
+#   tenrin-signin-config [<user>] [--enable]
+#
+# <user> is who goes straight to the desktop: if not given, whoever did before,
+# else the first ordinary account. --enable also turns greetd on (the installer).
+#
+# Writes /etc/greetd/config.toml.
+set -euo pipefail
+
+enable=no
+user=""
+for arg in "$@"; do
+  case "$arg" in
+    --enable) enable=yes ;;
+    -*) echo "usage: tenrin-signin-config [<user>] [--enable]" >&2; exit 2 ;;
+    *) user=$arg ;;
+  esac
+done
+
+remembered=/etc/tenrin/signin-user
+if [[ -z $user && -s $remembered ]]; then
+  user="$(tr -d '[:space:]' <"$remembered")"
+fi
+if [[ -z $user ]]; then
+  user="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 { print $1; exit }')"
+fi
+if [[ -n $user ]] && ! id "$user" >/dev/null 2>&1; then
+  echo "tenrin-signin-config: there's no account called $user" >&2
+  exit 1
+fi
+
+mkdir -p /etc/tenrin /etc/greetd
+if [[ -n $user ]]; then
+  printf '%s\n' "$user" >"$remembered"
+  chmod 644 "$remembered"
+fi
+
+{
+  cat <<'EOF'
+# Tenrin: greetd, written by tenrin-signin-config. After a normal start the
+# initial session goes straight to the desktop; after signing out or a crash,
+# Tenrin's sign-in screen asks for the password.
+[terminal]
+vt = 1
+# Tenrin's own screens come to the front themselves, with no black in between.
+switch = false
+
+[default_session]
+command = "/usr/lib/tenrin/tenrin-signin"
+user = "greeter"
+EOF
+  if [[ -n $user ]]; then
+    cat <<EOF
+
+# Through systemd-cat, so what Hyprland says goes to the journal, not the screen.
+[initial_session]
+command = "systemd-cat --identifier=tenrin-desktop /usr/lib/tenrin/tenrin-start-desktop"
+user = "$user"
+EOF
+  fi
+} >/etc/greetd/config.toml
+chmod 644 /etc/greetd/config.toml
+
+# The screen before this one was Noctalia's, which one person could send the
+# theme to without a password. Nothing needs that now.
+if [[ -n $user ]] && command -v noctalia-greeter >/dev/null; then
+  noctalia-greeter passwordless-sync disable "$user" >/dev/null 2>&1 || true
+fi
+
+# Earlier versions copied the unit's drop-in here; the package holds it now.
+old=/etc/systemd/system/greetd.service.d/10-tenrin.conf
+if [[ -f $old ]] && [[ "$(head -c 9 "$old")" == "# Tenrin:" ]]; then
+  rm "$old"
+  rmdir --ignore-fail-on-non-empty "${old%/*}"
+fi
+
+# Nothing is running to reload while Tenrin is being installed.
+systemctl daemon-reload 2>/dev/null || true
+if [[ $enable == yes ]]; then
+  systemctl enable greetd.service
+  systemctl disable getty@tty1.service 2>/dev/null || true
+fi
+echo "sign-in is set up${user:+ ($user goes straight to the desktop)}"

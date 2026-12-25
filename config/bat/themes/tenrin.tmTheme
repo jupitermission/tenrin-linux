@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Code in the terminal (bat), as Edition 01's Chromatic Language sets each
+     part of code.
+
+     The colours are the terminal's own slots, not values: #05000000 is slot 5
+     (Amethyst), #00000001 the text colour. So this one file serves dark and
+     light, and code already on the screen changes with the mode. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>name</key><string>tenrin</string>
+  <key>settings</key>
+  <array>
+    <dict><key>settings</key><dict>
+      <key>foreground</key><string>#00000001</string>
+      <key>background</key><string>#00000001</string>
+      <key>gutterForeground</key><string>#08000000</string>
+    </dict></dict>
+    <dict>
+      <key>name</key><string>Plain text, variables, parameters</string>
+      <key>scope</key><string>variable, variable.parameter, meta.interpolation, source, text</string>
+      <key>settings</key><dict><key>foreground</key><string>#00000001</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Comments, documentation, punctuation</string>
+      <key>scope</key><string>comment, punctuation, punctuation.definition.comment</string>
+      <key>settings</key><dict><key>foreground</key><string>#08000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Operator, delimiter</string>
+      <key>scope</key><string>keyword.operator, punctuation.separator, punctuation.accessor</string>
+      <key>settings</key><dict><key>foreground</key><string>#08000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Keyword, control flow, storage modifier</string>
+      <key>scope</key><string>keyword, keyword.operator.word, keyword.operator.logical.python, storage, storage.modifier, storage.type.function, storage.type.class, storage.type.struct, storage.type.enum, storage.type.rust, storage.type.js, storage.type.ts, keyword.declaration, variable.language</string>
+      <key>settings</key><dict><key>foreground</key><string>#05000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Type, class, interface, namespace</string>
+      <key>scope</key><string>storage.type, support.type, support.class, entity.name.type, entity.name.class, entity.name.struct, entity.name.enum, entity.name.trait, entity.name.impl, entity.name.namespace, entity.other.inherited-class</string>
+      <key>settings</key><dict><key>foreground</key><string>#06000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Function, method, callable</string>
+      <key>scope</key><string>entity.name.function, support.function, support.macro, variable.function, meta.function-call variable.function</string>
+      <key>settings</key><dict><key>foreground</key><string>#04000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>String, character, literal text</string>
+      <key>scope</key><string>string, storage.type.string, punctuation.definition.string, constant.character, markup.raw</string>
+      <key>settings</key><dict><key>foreground</key><string>#02000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Number, boolean, constant, enum member</string>
+      <key>scope</key><string>constant, constant.numeric, constant.language, variable.other.constant, support.constant, punctuation.separator.decimal</string>
+      <key>settings</key><dict><key>foreground</key><string>#03000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Escape, interpolation marker</string>
+      <key>scope</key><string>constant.character.escape, constant.other.placeholder, punctuation.section.interpolation, punctuation.definition.template-expression</string>
+      <key>settings</key><dict><key>foreground</key><string>#0e000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Regular expression</string>
+      <key>scope</key><string>string.regexp</string>
+      <key>settings</key><dict><key>foreground</key><string>#03000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>HTML/XML tag</string>
+      <key>scope</key><string>entity.name.tag</string>
+      <key>settings</key><dict><key>foreground</key><string>#04000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Attribute or property name</string>
+      <key>scope</key><string>entity.other.attribute-name, support.type.property-name, variable.other.member, meta.mapping.key string, meta.mapping.key punctuation.definition.string, entity.name.tag.yaml, meta.object-literal.key</string>
+      <key>settings</key><dict><key>foreground</key><string>#06000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Invalid, error</string>
+      <key>scope</key><string>invalid, invalid.illegal</string>
+      <key>settings</key><dict><key>foreground</key><string>#01000000</string><key>fontStyle</key><string>underline</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Deprecated</string>
+      <key>scope</key><string>invalid.deprecated</string>
+      <key>settings</key><dict><key>foreground</key><string>#08000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Diff insertion</string>
+      <key>scope</key><string>markup.inserted, markup.inserted punctuation.definition.inserted</string>
+      <key>settings</key><dict><key>foreground</key><string>#02000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Diff deletion</string>
+      <key>scope</key><string>markup.deleted, markup.deleted punctuation.definition.deleted</string>
+      <key>settings</key><dict><key>foreground</key><string>#01000000</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Headings</string>
+      <key>scope</key><string>markup.heading, entity.name.section</string>
+      <key>settings</key><dict><key>foreground</key><string>#00000001</string><key>fontStyle</key><string>bold</string></dict>
+    </dict>
+    <dict>
+      <key>name</key><string>Links</string>
+      <key>scope</key><string>markup.underline.link</string>
+      <key>settings</key><dict><key>foreground</key><string>#04000000</string><key>fontStyle</key><string>underline</string></dict>
+    </dict>
+  </array>
+</dict>
+</plist>

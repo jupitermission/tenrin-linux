@@ -1,0 +1,6 @@
+// What the desktop asks an administrator's password for (opening a disk in
+// Files, for one) is simply allowed in the live session, for the same reason
+// as in /etc/sudoers.d/10-tenrin-live: there is no password to give.
+polkit.addRule(function (action, subject) {
+    if (subject.user == "live") return polkit.Result.YES;
+});

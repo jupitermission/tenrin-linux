@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# tenrin-recolour-foot: send active theme OSC colour sequences to open foot
+# terminals when Noctalia changes the palette. New foot windows read
+# ~/.config/foot/themes/noctalia directly.
+set -euo pipefail
+
+env_file="${1:-${XDG_DATA_HOME:-$HOME/.local/share}/tenrin/current/theme/foot-live.env}"
+[[ -r "$env_file" ]] || exit 0
+
+declare -A c=()
+while IFS='=' read -r key value; do
+  [[ -n "$key" && "$value" =~ ^#[0-9a-fA-F]{6}$ ]] || continue
+  c["$key"]="$value"
+done <"$env_file"
+
+[[ -n "${c[FG]:-}" && -n "${c[BG]:-}" ]] || exit 0
+
+codes=""
+codes+=$'\e]10;'"${c[FG]}"$'\e\\'
+codes+=$'\e]11;'"${c[BG]}"$'\e\\'
+[[ -n "${c[CURSOR]:-}" ]] && codes+=$'\e]12;'"${c[CURSOR]}"$'\e\\'
+[[ -n "${c[SEL_BG]:-}" ]] && codes+=$'\e]17;'"${c[SEL_BG]}"$'\e\\'
+[[ -n "${c[SEL_FG]:-}" ]] && codes+=$'\e]19;'"${c[SEL_FG]}"$'\e\\'
+for i in $(seq 0 15); do
+  [[ -n "${c[C$i]:-}" ]] && codes+=$'\e]4;'"$i;${c[C$i]}"$'\e\\'
+done
+
+# Collect foot PIDs owned by the current user, then find child ptys.
+declare -A foot_pids=()
+declare -A seen_pts=()
+for proc in /proc/[0-9]*; do
+  [[ -r "$proc/comm" ]] || continue
+  [[ "$(cat "$proc/comm" 2>/dev/null || true)" == "foot" ]] || continue
+  foot_pids["${proc#/proc/}"]=1
+done
+
+((${#foot_pids[@]} > 0)) || exit 0
+
+for proc in /proc/[0-9]*; do
+  [[ -r "$proc/stat" ]] || continue
+  stat_line="$(cat "$proc/stat" 2>/dev/null || true)"
+  [[ -n "$stat_line" ]] || continue
+  rest="${stat_line##*) }"
+  read -r _ ppid _ _ _ tty_nr _ <<<"$rest" || continue
+  [[ -n "${foot_pids[$ppid]:-}" ]] || continue
+  pts=""
+  for fd in 0 1 2; do
+    target="$(readlink "$proc/fd/$fd" 2>/dev/null || true)"
+    if [[ "$target" == /dev/pts/* ]]; then
+      pts="$target"
+      break
+    fi
+  done
+  if [[ -z "$pts" && "$tty_nr" =~ ^[0-9]+$ ]]; then
+    major=$(((tty_nr >> 8) & 0xfff))
+    if ((major == 136)); then
+      minor=$(((tty_nr & 0xff) | ((tty_nr >> 12) & 0xfff00)))
+      pts="/dev/pts/$minor"
+    fi
+  fi
+  if [[ -n "$pts" && -w "$pts" && -z "${seen_pts[$pts]:-}" ]]; then
+    seen_pts["$pts"]=1
+    printf '%s' "$codes" >"$pts" 2>/dev/null || true
+  fi
+done

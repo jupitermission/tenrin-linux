@@ -1,0 +1,22 @@
+# Maintainer: The Tenrin Project
+#
+# Where pacman downloads Tenrin's packages: /etc/pacman.d/tenrin-mirrorlist,
+# included from the [tenrin] section of pacman.conf (README.md). A user's own
+# edits are kept on update (backup=).
+
+pkgname=tenrin-mirrorlist
+pkgver=20261224
+pkgrel=1
+pkgdesc="Tenrin Linux package repository mirror list"
+arch=('any')
+url="https://github.com/jupitermission/tenrin-linux"
+license=('MIT')
+backup=('etc/pacman.d/tenrin-mirrorlist')
+source=('tenrin-mirrorlist' 'LICENSE')
+sha256sums=('5c74e27ec5e329128356f253783cd21925273396690929a8d76b18d735c838e0'
+            '2a0532026ead73d4a5b39d479a842e0558d812687d97797820576eec9c453e7f')
+
+package() {
+  install -Dm644 tenrin-mirrorlist "$pkgdir/etc/pacman.d/tenrin-mirrorlist"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
+}

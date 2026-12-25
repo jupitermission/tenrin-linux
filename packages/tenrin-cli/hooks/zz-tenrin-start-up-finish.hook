@@ -1,0 +1,13 @@
+# Named to run after every other hook: the kernel's start-up files are made by
+# one of them, and pacman carries on when it fails.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Checking this computer can still start...
+When = PostTransaction
+Exec = /usr/bin/tenrin start-up finish

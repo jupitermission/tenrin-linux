@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# tenrin-gpu-detect: looks at this computer's graphics chips and writes the
+# few settings they need, each with its reason, to
+# ~/.local/state/tenrin/gpu.env.
+#
+#   tenrin-gpu-detect         write the file; print one line saying what it found
+#   tenrin-gpu-detect --env   write the file; print the settings, then "# ok"
+#
+# Hyprland runs it with --env each time it loads its settings
+# (config/hypr/env.lua), and applies what it prints only when the "# ok" line
+# comes last, so a failed run sets nothing. A card swapped since the last
+# start just works.
+#
+# Intel, AMD and virtual machines need nothing: their drivers sort themselves
+# out. NVIDIA needs a few settings, and they would break other computers, so
+# they're set here and nowhere else. The values are NVIDIA's own, from its
+# driver documentation and the Arch Wiki's NVIDIA pages:
+#   - GTK 4 apps draw with OpenGL, as its newer renderer misbehaves on NVIDIA;
+#   - the VA-API video driver for NVIDIA (nvidia-vaapi-driver) uses the
+#     "direct" backend on Turing and newer, "egl" on Maxwell to Volta;
+#   - when NVIDIA drives the screen: OpenGL from NVIDIA's own library, and on
+#     Turing and newer NVIDIA's video decoding for browsers and players.
+# Cards older than Maxwell have no driver Arch still ships, so they get only
+# the GTK setting.
+#
+# Which chip drives the screen: the kernel marks it with boot_vga = 1. On a
+# laptop with two chips, NVIDIA often only helps with heavy work, and its
+# video settings then break video in Chromium. If no chip is marked, the
+# NVIDIA card is taken to drive the screen.
+#
+# It reads the kernel's list of devices in /sys/bus/pci/devices, never runs
+# lspci (which wakes a sleeping graphics card and can stall Hyprland), and
+# rewrites the file only when what it says changes, through a temporary file,
+# so it's never half-written. Exits 1 only if the file can't be written.
+#
+# TENRIN_PCI_DEVICES overrides /sys/bus/pci/devices (used by the tests).
+set -euo pipefail
+
+devices="${TENRIN_PCI_DEVICES:-/sys/bus/pci/devices}"
+out="${XDG_STATE_HOME:-$HOME/.local/state}/tenrin/gpu.env"
+
+# hex <file>: the number in a sysfs file such as "0x10de", as decimal;
+# 0 when the file is missing or holds anything else.
+hex() {
+  local value
+  value="$(cat "$1" 2>/dev/null || true)"
+  if [[ $value =~ ^0x[0-9a-fA-F]+$ ]]; then
+    echo "$((value))"
+  else
+    echo 0
+  fi
+}
+
+# Every graphics chip (PCI class 0x03xxxx). Sound chips on graphics cards
+# have other classes, so they're left out.
+nvidia_id=0
+nvidia_drives=""
+others=0
+marked=no
+for dev in "$devices"/*; do
+  [[ -d $dev ]] || continue
+  (( ($(hex "$dev/class") >> 16) == 0x03 )) || continue
+  boot="$(cat "$dev/boot_vga" 2>/dev/null || true)"
+  [[ $boot == 1 ]] && marked=yes
+  if (( $(hex "$dev/vendor") == 0x10de )); then
+    # With two NVIDIA cards, the one driving the screen counts; else the first.
+    if (( nvidia_id == 0 )) || [[ $boot == 1 ]]; then
+      nvidia_id="$(hex "$dev/device")"
+      [[ $boot == 1 ]] && nvidia_drives=yes
+    fi
+  else
+    others=$((others + 1))
+  fi
+done
+
+# The NVIDIA generation, from the device ID: Turing starts at 0x1e00, Maxwell
+# at 0x1340; anything below that is older.
+if (( nvidia_id == 0 )); then
+  generation=none
+elif (( nvidia_id >= 0x1e00 )); then
+  generation=turing-or-newer
+elif (( nvidia_id >= 0x1340 )); then
+  generation=maxwell-to-volta
+else
+  generation=older
+fi
+if [[ $generation != none && -z $nvidia_drives && $marked == no ]]; then
+  nvidia_drives=yes
+fi
+
+lines=()
+setting() { lines+=("# $2" "$1"); }
+if [[ $generation != none ]]; then
+  setting GSK_RENDERER=gl "NVIDIA: GTK 4 apps draw with OpenGL, which works reliably on NVIDIA."
+  case $generation in
+    turing-or-newer) setting NVD_BACKEND=direct "NVIDIA, Turing or newer: hardware video decoding through the direct backend." ;;
+    maxwell-to-volta) setting NVD_BACKEND=egl "NVIDIA, Maxwell to Volta: hardware video decoding through the EGL backend." ;;
+  esac
+  if [[ $nvidia_drives == yes && $generation != older ]]; then
+    setting __GLX_VENDOR_LIBRARY_NAME=nvidia "NVIDIA drives the screen: OpenGL comes from NVIDIA's own library."
+    if [[ $generation == turing-or-newer ]]; then
+      setting LIBVA_DRIVER_NAME=nvidia "NVIDIA drives the screen: browsers and players decode video on it."
+    fi
+  fi
+fi
+
+case $generation in
+  none) if (( others > 0 )); then found="Intel, AMD or a virtual machine: no settings needed"; else found="no graphics chip found: no settings needed"; fi ;;
+  older) found="NVIDIA older than Maxwell: only the GTK setting" ;;
+  *)
+    found="NVIDIA, $generation"
+    if [[ $nvidia_drives == yes ]]; then found+=", driving the screen"; fi
+    found+=": $((${#lines[@]} / 2)) settings"
+    ;;
+esac
+
+contents="# Written by tenrin-gpu-detect each time Hyprland loads its settings.
+# Don't edit: set your own in ~/.config/hypr/custom.lua, which wins.
+# Found: $found."
+for line in "${lines[@]}"; do
+  contents+=$'\n'"$line"
+done
+
+# Write only on a change, through a temporary file.
+if [[ "$(cat "$out" 2>/dev/null || true)" != "$contents" ]]; then
+  if ! mkdir -p "$(dirname "$out")" || ! printf '%s\n' "$contents" >"$out.new" || ! mv -f "$out.new" "$out"; then
+    rm -f "$out.new"
+    echo "tenrin-gpu-detect: couldn't write $out" >&2
+    exit 1
+  fi
+fi
+
+if [[ ${1:-} == --env ]]; then
+  printf '%s\n' "${lines[@]}" "# ok"
+else
+  echo "tenrin-gpu-detect: $found"
+fi

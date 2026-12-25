@@ -1,0 +1,14 @@
+pkgbase = tenrin-mirrorlist
+	pkgdesc = Tenrin Linux package repository mirror list
+	pkgver = 20261224
+	pkgrel = 1
+	url = https://github.com/jupitermission/tenrin-linux
+	arch = any
+	license = MIT
+	backup = etc/pacman.d/tenrin-mirrorlist
+	source = tenrin-mirrorlist
+	source = LICENSE
+	sha256sums = 5c74e27ec5e329128356f253783cd21925273396690929a8d76b18d735c838e0
+	sha256sums = 2a0532026ead73d4a5b39d479a842e0558d812687d97797820576eec9c453e7f
+
+pkgname = tenrin-mirrorlist

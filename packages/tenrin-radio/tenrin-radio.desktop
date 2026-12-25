@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Radio
+GenericName=Internet radio
+Comment=Listen to your own radio stations
+Exec=tenrin-radio
+Icon=tenrin-radio
+Terminal=false
+Categories=Audio;AudioVideo;Player;
+Keywords=radio;stations;stream;music;listen;
+StartupWMClass=tenrin-radio

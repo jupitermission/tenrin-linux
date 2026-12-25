@@ -1,0 +1,37 @@
+# Builds every package on GitHub's machines with tools/build-ci.sh, so the
+# big downloads (Flutter, GraalVM, Go) never go over the maintainer's own
+# connection. Run only when asked (Actions → build → Run workflow, or
+# `gh workflow run build --ref <branch>`), never on a push. The packages
+# (unsigned) and the log are kept for 14 days as the run's download,
+# tenrin-packages-<commit>.
+name: build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, so the script's own clone is a normal one.
+          fetch-depth: 0
+      - name: Build packages
+        # bash by name, so GitHub adds pipefail: tee alone would hide a failure.
+        shell: bash
+        run: |
+          mkdir -p out
+          bash tools/build-ci.sh 2>&1 | tee out/build.log
+      - name: Keep the packages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tenrin-packages-${{ github.sha }}
+          path: out/
+          retention-days: 14
+          if-no-files-found: error

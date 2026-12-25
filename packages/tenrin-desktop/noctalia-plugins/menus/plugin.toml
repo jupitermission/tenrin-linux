@@ -1,0 +1,47 @@
+id          = "tenrin/menus"
+name        = "Tenrin Menus"
+version     = "1.0.0"
+plugin_api  = 44
+author      = "tenrin"
+license     = "MIT"
+icon        = "list"
+description = "The calendar, the controls and the power menu, drawn as Files draws its lists."
+
+[[panel]]
+id             = "calendar"
+entry          = "calendar.luau"
+width          = 308
+height         = "content"
+max_height     = 640
+placement      = "floating"
+position       = "top_center"
+keyboard_focus = "exclusive"
+# Without this, Noctalia hands the keys back to the window below on Hyprland.
+dismiss_on_outside_click = false
+capture_keys   = ["Up", "Down", "Left", "Right", "Return"]
+
+[[panel]]
+id             = "controls"
+entry          = "controls.luau"
+width          = 360
+height         = "content"
+max_height     = 760
+placement      = "floating"
+position       = "top_right"
+keyboard_focus = "exclusive"
+# Without this, Noctalia hands the keys back to the window below on Hyprland.
+dismiss_on_outside_click = false
+capture_keys   = ["Up", "Down", "Left", "Right", "Return", "Delete", "BackSpace"]
+
+[[panel]]
+id             = "power"
+entry          = "power.luau"
+width          = 300
+height         = "content"
+max_height     = 480
+placement      = "floating"
+position       = "center"
+keyboard_focus = "exclusive"
+# Without this, Noctalia hands the keys back to the window below on Hyprland.
+dismiss_on_outside_click = false
+capture_keys   = ["Up", "Down", "Return", "1", "2", "3", "4", "5"]

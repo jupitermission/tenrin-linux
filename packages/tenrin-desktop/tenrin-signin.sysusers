@@ -1,0 +1,3 @@
+# Tenrin's sign-in screen takes the keyboard for itself, so nothing else hears a
+# password. greetd's own user may read keyboards for that, and nothing more.
+m greeter input

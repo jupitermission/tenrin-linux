@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# tenrin-sudoless: manual switch for passwordless sudo for the current wheel user.
+#
+#   tenrin-sudoless [status]   print "on" or "off" (exits 0 if on, 1 if off)
+#   tenrin-sudoless on         enable passwordless sudo (prompts via polkit)
+#   tenrin-sudoless off        disable passwordless sudo (prompts via polkit)
+#   tenrin-sudoless toggle     flip current state
+set -euo pipefail
+
+state_file="/var/lib/tenrin/sudoless"
+helper="/usr/lib/tenrin/tenrin-sudoless-apply"
+user="${USER:-$(id -un)}"
+
+is_on() {
+  [[ -f "$state_file" ]] && grep -qxF "$user" "$state_file"
+}
+
+apply() {
+  local mode="$1"
+  if [[ "$(id -u)" -eq 0 ]]; then
+    exec "$helper" "$mode" "$user"
+  else
+    exec pkexec "$helper" "$mode" "$user"
+  fi
+}
+
+case "${1:-status}" in
+  status)
+    if is_on; then
+      echo "on"
+      exit 0
+    else
+      echo "off"
+      exit 1
+    fi
+    ;;
+  on)
+    apply on
+    ;;
+  off)
+    apply off
+    ;;
+  toggle)
+    if is_on; then
+      apply off
+    else
+      apply on
+    fi
+    ;;
+  -h | --help)
+    echo "usage: tenrin-sudoless [status | on | off | toggle]"
+    exit 0
+    ;;
+  *)
+    echo "usage: tenrin-sudoless [status | on | off | toggle]" >&2
+    exit 2
+    ;;
+esac

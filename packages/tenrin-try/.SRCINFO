@@ -1,0 +1,15 @@
+pkgbase = tenrin-try
+	pkgdesc = Dated scratch folders for quick experiments (packaged for Tenrin Linux)
+	pkgver = 1.10.1
+	pkgrel = 2
+	url = https://github.com/tobi/try
+	arch = any
+	license = MIT
+	depends = ruby
+	optdepends = git: try . and try clone, for worktrees and clones
+	provides = try
+	conflicts = try
+	source = try-1.10.1.tar.gz::https://github.com/tobi/try/archive/refs/tags/v1.10.1.tar.gz
+	sha256sums = 4520a71a2485e04b09a93514d4818ad24800ea4738b8dceba24e941cbe2fc879
+
+pkgname = tenrin-try

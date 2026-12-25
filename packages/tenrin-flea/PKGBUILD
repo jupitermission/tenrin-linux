@@ -1,0 +1,133 @@
+# Maintainer: The Tenrin Project
+#
+# Flea: fast, keyboard-first file manager and XDG desktop portal file chooser,
+# packaged cleanly from upstream release sources without Omarchy-specific
+# hooks, shelf plugins, or QML symlinks.
+
+pkgname=tenrin-flea
+_name=flea
+pkgver=0.5.2
+pkgrel=1
+pkgdesc="Fast, keyboard-first file manager and file picker (packaged for Tenrin Linux)"
+arch=('x86_64')
+url="https://github.com/thisisgm/flea"
+license=('MIT')
+depends=(
+  'bat'
+  'bubblewrap'
+  'expect'
+  'fontconfig'
+  'glib2'
+  'glibc'
+  'gvfs'
+  'gvfs-afc'
+  'gvfs-dnssd'
+  'gvfs-gphoto2'
+  'gvfs-mtp'
+  'gvfs-nfs'
+  'gvfs-smb'
+  'hicolor-icon-theme'
+  'jq'
+  'libgcc'
+  'libglvnd'
+  'libheif'
+  'libjpeg-turbo'
+  'libxcb'
+  'libxkbcommon'
+  'libxkbcommon-x11'
+  'mpv'
+  'poppler-glib'
+  'python'
+  'python-gobject'
+  'quickjs-ng'
+  'ripgrep'
+  'shared-mime-info'
+  'udisks2'
+  'usbmuxd'
+  'util-linux'
+  'vulkan-icd-loader'
+  'wayland'
+  'wl-clipboard'
+  'xdg-terminal-exec'
+  'xdg-utils'
+)
+makedepends=('cargo' 'git' 'pkgconf')
+optdepends=(
+  '7zip: 7z archive support'
+  'ffmpeg: media metadata previews'
+  'ffmpegthumbnailer: video thumbnails'
+  'imagemagick: image conversion'
+  'libarchive: archive listing and extraction'
+  'libreoffice-fresh: office document previews'
+  'qt6-declarative: HTML preview helper'
+  'qt6-webengine: HTML preview helper'
+  'vulkan-swrast: software Vulkan rendering when no hardware Vulkan driver is installed'
+  'zoxide: frecent folders in path bar jump'
+)
+provides=('flea')
+conflicts=('flea' 'flea-bin' 'flea-git' 'mutt')
+# Cargo release profile enables fat LTO and strips binaries itself.
+options=('!debug' '!lto')
+source=("$_name-v$pkgver.tar.gz::$url/releases/download/v$pkgver/$_name-v$pkgver.tar.gz")
+sha256sums=('cb44073a480fb161516ca7d1f25c1d10080844d36df74856f532ebee43b27409')
+
+prepare() {
+  cd "$_name-$pkgver"
+  export CARGO_HOME="${CARGO_HOME:-$srcdir/cargo-home}"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$_name-$pkgver"
+  export CARGO_HOME="${CARGO_HOME:-$srcdir/cargo-home}"
+  export CARGO_TARGET_DIR=target
+  # Parallel thin LTO keeps local package builds fast while preserving LTO.
+  export CARGO_PROFILE_RELEASE_LTO=thin
+  export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+  cargo build --frozen --release --workspace --bins
+}
+
+package() {
+  cd "$_name-$pkgver"
+
+  install -Dm755 target/release/flea "$pkgdir/usr/bin/flea"
+  install -Dm755 target/release/flea-gui "$pkgdir/usr/bin/flea-gui"
+
+  # Runtime helpers (portal backend, FileManager1 D-Bus service, storage and media hooks).
+  install -Dm755 \
+    tools/flea-gio-auth \
+    tools/flea-udisks \
+    tools/flea-portal \
+    tools/flea-filemanager1 \
+    tools/flea-mpris \
+    -t "$pkgdir/usr/lib/flea"
+  install -Dm644 \
+    tools/flea_helper.py \
+    tools/flea_portal_request.py \
+    tools/flea_udisks_properties.py \
+    tools/flea_udisks_volume.py \
+    -t "$pkgdir/usr/lib/flea"
+
+  # XDG desktop portal FileChooser backend and D-Bus activation files.
+  install -Dm644 packaging/flea.portal -t "$pkgdir/usr/share/xdg-desktop-portal/portals"
+  install -Dm644 packaging/org.freedesktop.impl.portal.desktop.flea.service \
+    -t "$pkgdir/usr/share/dbus-1/services"
+  install -Dm644 packaging/com.thisisgm.flea.FileManager1.service \
+    -t "$pkgdir/usr/share/dbus-1/services"
+
+  # Desktop entry, AppStream metadata and scalable icons.
+  install -Dm644 packaging/com.thisisgm.flea.desktop -t "$pkgdir/usr/share/applications"
+  install -Dm644 packaging/com.thisisgm.flea.metainfo.xml -t "$pkgdir/usr/share/metainfo"
+  install -Dm644 packaging/com.thisisgm.flea.svg packaging/com.thisisgm.flea-logo.svg \
+    -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+
+  # Markdown figure/maths helper assets used by quickjs-ng and translation catalogs.
+  install -Dm644 ui/vendor/*.mjs -t "$pkgdir/usr/share/flea/ui/vendor"
+  install -Dm644 ui/vendor/LICENSES/* -t "$pkgdir/usr/share/flea/ui/vendor/LICENSES"
+  local catalog
+  for catalog in i18n/*/flea.json; do
+    install -Dm644 "$catalog" "$pkgdir/usr/share/flea/$catalog"
+  done
+
+  install -Dm644 LICENSE THIRD-PARTY-LICENSES.txt -t "$pkgdir/usr/share/licenses/$pkgname"
+}

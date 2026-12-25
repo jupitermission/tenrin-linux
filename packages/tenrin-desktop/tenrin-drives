@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# tenrin-drives: the drives plugged into this computer, for the symbol on the bar.
+#
+#   tenrin-drives list             say what is plugged in, as one line of JSON
+#   tenrin-drives watch            the same, now and again after every change
+#   tenrin-drives mount <volume>   make its files ready to open
+#   tenrin-drives eject <drive>    finish writing, let go of it and switch it off
+#
+# Nothing here checks over and over: udisks says when something has changed, and
+# until then this waits. mount and eject end by printing "ok", or "error" and why.
+set -uo pipefail
+
+# let_go: whether something has just been asked to let go of a drive, so one that
+# vanishes with this wasn't pulled out.
+list() {
+  # NAME makes lsblk nest what is on a drive inside it.
+  lsblk --json --bytes --output \
+    NAME,PATH,TYPE,TRAN,RM,HOTPLUG,LABEL,PARTTYPE,FSTYPE,MOUNTPOINTS,SIZE,FSAVAIL,FSSIZE |
+    jq --compact-output --argjson let_go "${1:-false}" '
+      def size:
+        if . >= 1e12 then "\(. / 1e11 | round / 10) TB"
+        elif . >= 1e9 then "\(. / 1e9 | round) GB"
+        else "\(. / 1e6 | round) MB" end;
+      def all: ., (.children // [] | .[] | all);
+      def mounts: [.mountpoints // [] | .[] | select(. != null)];
+      # Never one the system itself runs from, or a start-up partition.
+      def system: [all | mounts[]] | any(
+        . == "/" or . == "/boot" or . == "/usr" or . == "/home" or . == "[SWAP]" or
+        startswith("/run/archiso"));
+      def volumes: [all | select(.fstype != null) |
+        # Some sticks show the same files twice, on the drive and on the part
+        # inside it. The part is the one that gets mounted.
+        select((.children // []) | any(.fstype != null) | not) |
+        select(.parttype != "c12a7328-f81f-11d2-ba4b-00a0c93ec93b") |
+        select(.fstype | IN("swap", "LVM2_member", "linux_raid_member") | not) |
+        # An encrypted one is locked until what is inside it shows up.
+        select(.fstype != "crypto_LUKS" or ((.children // []) | length) == 0) |
+        {path, name: (.label // "\(.size | size) drive"), mount: (mounts[0] // ""),
+         locked: (.fstype == "crypto_LUKS"), size: ((.fssize // .size) | tonumber),
+         free: ((.fsavail // 0) | tonumber)}];
+      {let_go: $let_go, drives: [.blockdevices[] |
+        # An empty card reader or floppy drive says 0, or next to nothing.
+        select(.type == "disk" and .size > 1e6) |
+        select(.tran == "usb" or .rm or (.tran == "mmc" and .hotplug)) |
+        select(system | not) |
+        {path, size: (.size | size), volumes: volumes} |
+        .name = (if (.volumes | length) == 1 then .volumes[0].name else "\(.size) drive" end)]}'
+}
+
+watch() {
+  local line let_go last="" now
+  list && last="$(list)"
+  while IFS= read -r line; do
+    # One change comes as many lines. Take them all in, then look once.
+    let_go=false
+    while true; do
+      [[ $line =~ (filesystem-unmount|drive-eject|drive-power-off) ]] && let_go=true
+      IFS= read -r -t 0.3 line || break
+    done
+    now="$(list "$let_go")"
+    [[ $now != "$last" ]] || continue
+    printf '%s\n' "$now" || exit 0
+    last="$now"
+  done < <(exec stdbuf --output=L udisksctl monitor 2>/dev/null)
+}
+
+# why <what udisks said>: the same in plain words.
+why() {
+  case "$1" in
+    *busy*) echo "error Something is still using it. Close what you have open from it, then try again." ;;
+    *NotAuthorized* | *"Not authorized"*) echo "error That needs your password, and it wasn't given." ;;
+    *"wrong fs type"* | *"unknown filesystem"*) echo "error Tenrin can't read this kind of drive." ;;
+    *) echo "error It didn't work: ${1##*: }" ;;
+  esac
+}
+
+mount_volume() {
+  local said
+  if said="$(udisksctl mount --block-device "$1" 2>&1)" || [[ $said == *AlreadyMounted* ]]; then
+    echo ok
+  else
+    why "$said"
+  fi
+}
+
+eject() {
+  local said path mount
+  # The files first, however long that takes: letting go is then quick.
+  while IFS=$'\t' read -r path mount; do
+    [[ -n $path ]] || continue
+    sync --file-system "$mount" 2>/dev/null
+    said="$(udisksctl unmount --block-device "$path" 2>&1)" || [[ $said == *NotMounted* ]] || {
+      why "$said"
+      return
+    }
+  done < <(lsblk --json --output NAME,PATH,MOUNTPOINTS "$1" |
+    jq --raw-output '[.blockdevices[] | recurse(.children[]?)] | reverse[] |
+      select((.mountpoints // []) | any(. != null)) |
+      [.path, ([.mountpoints[] | select(. != null)][0])] | @tsv')
+  # Lock what was unlocked.
+  while IFS= read -r path; do
+    [[ -z $path ]] || udisksctl lock --block-device "$path" >/dev/null 2>&1
+  done < <(lsblk --json --output NAME,PATH,FSTYPE "$1" |
+    jq --raw-output '.blockdevices[] | recurse(.children[]?) |
+      select(.fstype == "crypto_LUKS" and .children) | .path')
+  # Not every drive can be switched off. It is safe to unplug by now either way.
+  udisksctl power-off --block-device "$1" >/dev/null 2>&1
+  echo ok
+}
+
+case "${1:-}" in
+  list) list ;;
+  watch) watch ;;
+  mount | eject)
+    [[ ${2:-} =~ ^/dev/[A-Za-z0-9/_-]+$ && -b $2 ]] || {
+      echo "error It isn't plugged in any more."
+      exit 1
+    }
+    if [[ $1 == mount ]]; then mount_volume "$2"; else eject "$2"; fi
+    ;;
+  *)
+    echo "usage: tenrin-drives list | watch | mount <volume> | eject <drive>" >&2
+    exit 2
+    ;;
+esac

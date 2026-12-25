@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# tenrin-record: toggleable screen recording wrapper around gpu-screen-recorder.
+set -euo pipefail
+umask 077
+
+runtime="${XDG_RUNTIME_DIR:-/tmp}"
+pid_file="$runtime/tenrin-record.pid"
+out_dir="${TENRIN_RECORDINGS_DIR:-$HOME/Videos/Screen recordings}"
+
+usage() {
+  cat <<'EOF'
+Usage: tenrin-record <toggle|start|stop|status> [desktop|mic|silent|camera]
+
+  toggle [MODE]  Start recording if idle, or stop the current recording
+  start [MODE]   Start recording (default mode: desktop)
+  stop           Stop the active recording and finalise the file
+  status         Print "recording" or "idle"
+EOF
+}
+
+active_pid() {
+  [[ -r "$pid_file" ]] || return 1
+  local pid
+  pid="$(cat "$pid_file" 2>/dev/null || true)"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  printf '%s\n' "$pid"
+}
+
+run_capture() {
+  local mode="${1:-desktop}"
+  local sound=()
+  case "$mode" in
+    silent) ;;
+    desktop) sound=(-a default_output) ;;
+    mic|camera)
+      if grep -q MUTED <<<"$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null || true)"; then
+        notify-send "Microphone muted" "Unmute it before recording."
+        exit 1
+      fi
+      sound=(-a 'default_output|default_input')
+      ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+
+  mkdir -p "$out_dir"
+  local stamp file
+  stamp="$(date +%F_%H-%M-%S)"
+  file="$out_dir/screenrecording-${stamp}.mp4"
+  if [[ -e "$file" ]]; then
+    notify-send "Recording already exists" "Try again in a second."
+    exit 1
+  fi
+
+  printf '%s\n' "$$" >"$pid_file"
+  local camera=""
+  local capture=""
+
+  cleanup() {
+    if [[ -n "$camera" ]]; then
+      kill "$camera" 2>/dev/null || true
+    fi
+    if [[ -r "$pid_file" && "$(cat "$pid_file" 2>/dev/null || true)" == "$$" ]]; then
+      rm -f "$pid_file"
+    fi
+  }
+
+  stop_capture() {
+    trap '' TERM INT
+    if [[ -n "$capture" ]]; then
+      kill -INT "$capture" 2>/dev/null || true
+    fi
+  }
+
+  trap cleanup EXIT
+  trap stop_capture TERM INT
+
+  if [[ "$mode" == camera ]]; then
+    mpv --no-config --no-audio --no-osc --profile=low-latency \
+      --wayland-app-id=tenrin.camera av://v4l2:/dev/video0 >/dev/null 2>&1 &
+    camera=$!
+  fi
+
+  # Reset SIGINT so a non-interactive background shell can stop the recorder cleanly.
+  env --default-signal=INT gpu-screen-recorder -w portal -restore-portal-session no \
+    -c mp4 -f 60 "${sound[@]}" -o "$file" &
+  capture=$!
+
+  local rc=0
+  wait "$capture" || rc=$?
+  if kill -0 "$capture" 2>/dev/null; then
+    rc=0
+    wait "$capture" || rc=$?
+  fi
+  cleanup
+  camera=""
+
+  if [[ ! -s "$file" || "$rc" -ne 0 ]]; then
+    notify-send "No recording saved" "The capture was cancelled or couldn't finish."
+    exit 1
+  fi
+
+  local duration size
+  duration="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file" 2>/dev/null || true)"
+  size="$(du -h "$file" | cut -f1)"
+  (
+    if [[ "$(notify-send --action=open=Open --expire-time=8000 "Screen recording saved" "${duration%.*} s · $size" || true)" == open ]]; then
+      xdg-open "$file"
+    fi
+  ) </dev/null >/dev/null 2>&1 &
+}
+
+cmd="${1:-toggle}"
+case "$cmd" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  status)
+    if active_pid >/dev/null; then
+      echo "recording"
+    else
+      rm -f "$pid_file"
+      echo "idle"
+    fi
+    ;;
+  stop)
+    if pid="$(active_pid)"; then
+      kill -TERM "$pid" 2>/dev/null || true
+    else
+      rm -f "$pid_file"
+    fi
+    ;;
+  start)
+    if active_pid >/dev/null; then
+      notify-send "Already recording" "Press Alt + Print to stop the current recording."
+      exit 0
+    fi
+    setsid -f "$0" run "${2:-desktop}" </dev/null >/dev/null 2>&1
+    ;;
+  toggle)
+    if pid="$(active_pid)"; then
+      kill -TERM "$pid" 2>/dev/null || true
+    else
+      rm -f "$pid_file"
+      setsid -f "$0" run "${2:-desktop}" </dev/null >/dev/null 2>&1
+    fi
+    ;;
+  run)
+    run_capture "${2:-desktop}"
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

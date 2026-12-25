@@ -1,0 +1,38 @@
+# tenrin-installer
+
+Tenrin's installer, in Rust: five questions, then Tenrin sets itself up with no network. Installs `/usr/bin/tenrin-installer`, on the live stick only: never a dependency of `tenrin-desktop`.
+
+**It installs on any computer.** Secure Boot must be off. If it's on, the installer still asks for your keyboard layout first (so the live desktop uses it until you restart), then says why installing stops and makes no changes.
+
+The Rust crate lives in `installer/`, so it never collides with makepkg's own `src/` and `pkg/` build folders next to the PKGBUILD.
+
+## Two halves
+
+- **`tenrin-installer`**: the screens, run by the live session's ordinary user, in any terminal or on the plain text screen. Nothing is written before the last answer.
+- **`tenrin-installer install`**: the root half, which the screens start with `sudo -n`. It checks every answer again and looks the disk up afresh. The answers come in as one line of JSON, then the password, on standard input only; progress goes out as one JSON object a line (`src/progress.rs`). Everything the tools say goes to `/run/tenrin-installer/install.log`: in memory, for root only.
+- **`tenrin-installer keyboard <layout>`**: the plain text screens' keyboard layout, for when Hyprland isn't running. Known layouts only.
+
+The packages come from `/usr/lib/tenrin-live/packages/` (`arch`, `lists` and `tenrin`), checked against their signatures.
+
+Exit codes: 0 ok, 1 error, 2 usage.
+
+## Looking at the screens
+
+The preview shows every screen on made-up disks with a made-up install. It's a separate build with no way to install in it, safe on any computer:
+
+```sh
+cd installer
+cargo run --features rehearsal-hooks -- --preview # add --fail for a failure
+```
+
+## Checks
+
+```sh
+cd installer
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings && cargo test
+cargo clippy --all-targets --features rehearsal-hooks -- -D warnings
+cargo test --features rehearsal-hooks # the screens, in a made-up terminal
+```
+
+The disk and system steps are tested only in a throwaway VM (`tools/installer-vm.sh`).

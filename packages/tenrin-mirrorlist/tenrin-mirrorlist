@@ -1,0 +1,8 @@
+##
+## Tenrin Linux repository mirror list
+##
+## pacman tries each Server in order. $arch is the machine's architecture.
+##
+
+# GitHub Releases: one release per architecture, its files the repository.
+Server = https://github.com/jupitermission/tenrin-packages/releases/download/stable-$arch

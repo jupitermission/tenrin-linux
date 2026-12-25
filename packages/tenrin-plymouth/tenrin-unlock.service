@@ -1,0 +1,26 @@
+[Unit]
+Description=Tenrin start-up and disk unlock screen
+Documentation=https://github.com/jupitermission/tenrin-linux
+DefaultDependencies=no
+# Stay alive across initrd-switch-root.target and the switch-root killall wave
+# so the start-up picture never changes hands between initramfs and the real root.
+IgnoreOnIsolate=yes
+SurviveFinalKillSignal=yes
+After=systemd-udev-trigger.service systemd-vconsole-setup.service
+Before=systemd-ask-password-console.path systemd-ask-password-console.service cryptsetup.target shutdown.target emergency.target rescue.target getty@tty1.service
+Conflicts=shutdown.target emergency.target rescue.target getty@tty1.service
+# If it crashes, the plain-text prompt takes over.
+OnFailure=systemd-ask-password-console.service
+ConditionPathExists=/usr/lib/tenrin/tenrin-unlock
+ConditionKernelCommandLine=!tenrin.unlock=text
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/lib/tenrin/tenrin-unlock
+ExecStopPost=/usr/lib/tenrin/tenrin-unlock --release
+Restart=no
+TimeoutStartSec=30
+TimeoutStopSec=2
+# A crash dump could hold the password.
+LimitCORE=0

@@ -1,0 +1,32 @@
+# Runs tests/container-check.sh on GitHub's machines, so the big downloads
+# (Arch's packages, Rust, LazyVim's plugins) never go over the maintainer's
+# own connection. The script starts its own archlinux:latest container with
+# docker, exactly as it does on the laptop.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to the same branch stops the run still going for the old one,
+# to save the free minutes.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  container-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history: the migration test sets up users from old commits.
+          fetch-depth: 0
+      - name: Container check
+        run: bash tests/container-check.sh

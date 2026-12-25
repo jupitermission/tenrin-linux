@@ -1,0 +1,24 @@
+pkgbase = tenrin-installer
+	pkgdesc = The installer on the live stick of Tenrin Linux, an Arch-based distribution
+	pkgver = 0.1.0
+	pkgrel = 18
+	url = https://github.com/jupitermission/tenrin-linux
+	arch = x86_64
+	license = MIT
+	makedepends = cargo
+	depends = libgcc
+	depends = glibc
+	depends = btrfs-progs
+	depends = coreutils
+	depends = cryptsetup
+	depends = dosfstools
+	depends = kbd
+	depends = pacman
+	depends = sudo
+	depends = systemd
+	depends = util-linux
+	optdepends = hyprland: the keyboard layout in the live desktop
+	source = tenrin-installer-0.1.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = tenrin-installer

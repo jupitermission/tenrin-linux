@@ -1,0 +1,55 @@
+// Tenrin default: About, as fastfetch draws it (tenrin-about opens it).
+// Layout A of the About study, chosen 12 December 2026: the mark, then three
+// groups (this computer, the system, the look) under small headings in the
+// mode's blue (Glacier). Labels in its dim colour, values in its text colour;
+// no boxes, the space does the grouping. Every colour is one of the
+// terminal's own, so About follows dark and light. Labels are padded to 15 columns
+// by hand, so the values line up.
+//
+// About draws the Core mark as an image (tenrin-about). Where that can't be
+// done, and when you run fastfetch yourself, the name stands there as text:
+// ~/.config/tenrin/branding/about.txt. Swap in your own text picture there,
+// and About shows that instead, or write your own
+// ~/.config/fastfetch/config.jsonc.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "~/.config/tenrin/branding/about.txt",
+    "color": { "1": "default" },
+    "padding": { "top": 1, "left": 2, "right": 4 }
+  },
+  "display": {
+    "separator": "",
+    "brightColor": false,
+    "color": { "keys": "90", "output": "default" },
+    "disableLinewrap": true
+  },
+  "modules": [
+    "break",
+    { "type": "custom", "format": "\u001b[34mTHIS COMPUTER" },
+    { "type": "host", "key": "Model          " },
+    { "type": "cpu", "key": "Processor      ", "format": "{name}, {cores-logical} threads" },
+    { "type": "gpu", "key": "Graphics       ", "format": "{name}" },
+    { "type": "display", "key": "Screen         ", "format": "{width} × {height} at {refresh-rate} Hz" },
+    { "type": "memory", "key": "Memory         ", "format": "{used} of {total} in use" },
+    { "type": "disk", "key": "Storage        ", "folders": "/", "format": "{size-free} free of {size-total}" },
+    "break",
+    { "type": "custom", "format": "\u001b[34mSYSTEM" },
+    { "type": "os", "key": "System         ", "format": "{pretty-name}" },
+    { "type": "kernel", "key": "Kernel         ", "format": "Linux {release}" },
+    { "type": "wm", "key": "Desktop        ", "format": "{pretty-name} {version}" },
+    { "type": "packages", "key": "Apps           ", "format": "{all} packages" },
+    {
+      // The last full update, from pacman's own log: today, yesterday or so many days ago.
+      "type": "command",
+      "key": "Last update    ",
+      "text": "t=$(grep -a 'starting full system upgrade' /var/log/pacman.log 2>/dev/null | tail -n 1 | cut -c2-25); if [ -z \"$t\" ]; then echo never; else d=$(( ($(date +%s) - $(date -d \"$t\" +%s)) / 86400 )); case $d in 0) echo today;; 1) echo yesterday;; *) echo \"$d days ago\";; esac; fi"
+    },
+    { "type": "uptime", "key": "Up for         ", "format": "{formatted}" },
+    "break",
+    { "type": "custom", "format": "\u001b[34mLOOK" },
+    { "type": "command", "key": "Colours        ", "text": "tenrin-about --colours" },
+    { "type": "command", "key": "Terminal font  ", "text": "tenrin-about --font" }
+  ]
+}

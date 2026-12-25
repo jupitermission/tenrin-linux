@@ -1,0 +1,439 @@
+#!/usr/bin/env bash
+# tenrin-setup-user: sets up Tenrin's configs for the current user.
+#
+# Safe to run any number of times: it only ever adds what is missing.
+# tenrin-setup-user.service runs it at every login, before the desktop starts,
+# so whatever Tenrin ships that has gone missing comes back.
+#   1. Copies Tenrin's defaults (/usr/share/tenrin/defaults) to
+#      ~/.local/share/tenrin/defaults, file by file, skipping files already
+#      there. Later changes to that copy come only from migrations.
+#   2. Writes each app's main config (~/.config/hypr/hyprland.lua,
+#      ~/.config/foot/foot.ini, ~/.config/nvim/init.lua,
+#      ~/.config/gtk-3.0/settings.ini, ~/.config/gtk-4.0/settings.ini,
+#      ~/.config/qt6ct/qt6ct.conf, ~/.config/btop/btop.conf), links Noctalia's
+#      Tenrin defaults (~/.config/noctalia/00-tenrin.toml) and theme
+#      (palettes/Matte-Black.json), gives a new user a
+#      private key for its history (10-tenrin-storage.toml), and writes About's
+#      text (~/.config/tenrin/branding/about.txt), each only if missing.
+#   3. Creates the user's own files (hypr/custom.lua, foot/custom.ini,
+#      nvim/lua/custom.lua, bash/custom.bash, noctalia/99-custom.toml) empty,
+#      only if missing. It never writes to them.
+#   4. Writes a Tenrin ~/.bashrc, which starts the Starship prompt, but only if
+#      there is none or it is still Arch's untouched default (/etc/skel/.bashrc).
+#      A ~/.bashrc the user has changed is left alone, with a note on stderr.
+#   5. Seeds initial Matte Black theme files if missing so Hyprland, foot,
+#      btop, Neovim, GTK/Qt, Flea and Tenrin apps have valid colours before
+#      Noctalia's daemon runs its first template pass. Once Noctalia is running,
+#      Noctalia's template engine owns those files.
+#
+# For a brand-new user, one with no copy of the defaults yet, it first records
+# every migration already shipped as done: the copy it is about to make is
+# already up to date, so those migrations have nothing to do. A user set up
+# before, even one with no record, is left to run them with tenrin update.
+#
+# A brand-new user also gets a keyring, where apps such as Chromium keep
+# passwords, that opens without a password of its own. Tenrin goes straight from
+# the disk's password to the desktop, so nothing typed there could open it, and
+# the first app to need it would ask for one more password. What's in it is as
+# safe as the disk: on a disk that isn't encrypted, anyone holding it can read
+# the keyring. A keyring that's already there is never touched.
+#
+# TENRIN_SHARE_DIR overrides /usr/share/tenrin, and TENRIN_SKEL_BASHRC
+# overrides /etc/skel/.bashrc (both used by the tests).
+set -euo pipefail
+
+share="${TENRIN_SHARE_DIR:-/usr/share/tenrin}"
+defaults="$share/defaults"
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+state="${XDG_STATE_HOME:-$HOME/.local/state}"
+skel_bashrc="${TENRIN_SKEL_BASHRC:-/etc/skel/.bashrc}"
+
+say() { printf 'tenrin-setup-user: %s\n' "$*"; }
+
+if [[ ! -d "$defaults" ]]; then
+  say "no defaults at $defaults; is tenrin-desktop installed?" >&2
+  exit 1
+fi
+
+# 0. A brand-new user: record the shipped migrations as done. This comes
+# before the first copy, so if set-up stops part way, the record is already
+# there. A record that already exists is never touched.
+done_file="$state/tenrin/migrations.done"
+if [[ ! -e "$data/tenrin/defaults" && ! -e "$done_file" ]]; then
+  mkdir -p "$(dirname "$done_file")"
+  : >"$done_file"
+  if [[ -d "$share/migrations" ]]; then
+    find -H "$share/migrations" -maxdepth 1 -type f -name '*.sh' -printf '%f\n' | sort >"$done_file"
+  fi
+  say "added $done_file ($(wc -l <"$done_file") shipped migrations, already up to date)"
+  # The new user's keyring: gnome-keyring's own plain format, for them alone.
+  keyrings="$data/keyrings"
+  if [[ ! -e "$keyrings" && ! -L "$keyrings" ]]; then
+    install -d -m 0700 "$keyrings"
+    (
+      umask 077
+      printf '[keyring]\ndisplay-name=Default keyring\nctime=0\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
+        >"$keyrings/Default_keyring.keyring"
+      printf 'Default_keyring' >"$keyrings/default"
+    )
+    say "added $keyrings/Default_keyring.keyring (opens without a password)"
+  fi
+fi
+
+# copy_if_missing <from> <to>: copy one file, creating its folder, unless the
+# destination already exists (even as an empty file or a link).
+copy_if_missing() {
+  if [[ -e "$2" || -L "$2" ]]; then
+    return 0
+  fi
+  install -D -m 0644 "$1" "$2"
+  say "added $2"
+}
+
+# Render a Noctalia template file with the Matte Black theme's colours
+# (used only when the output file does not exist yet).
+seed_from_template() {
+  local src="$1" dst="$2"
+  if [[ -e "$dst" || -L "$dst" || ! -r "$src" ]]; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$dst")"
+  sed \
+    -e 's/{{mode}}/dark/g' \
+    -e 's/{{colors\.background\.default\.hex}}/#121212/g' \
+    -e 's/{{colors\.background\.default\.hex_stripped}}/121212/g' \
+    -e 's/{{colors\.on_background\.default\.hex}}/#e0e0e0/g' \
+    -e 's/{{colors\.on_background\.default\.hex_stripped}}/e0e0e0/g' \
+    -e 's/{{colors\.surface\.default\.hex}}/#121212/g' \
+    -e 's/{{colors\.surface\.default\.hex_stripped}}/121212/g' \
+    -e 's/{{colors\.surface_container_lowest\.default\.hex}}/#141414/g' \
+    -e 's/{{colors\.surface_container_lowest\.default\.hex_stripped}}/141414/g' \
+    -e 's/{{colors\.surface_container_low\.default\.hex}}/#181818/g' \
+    -e 's/{{colors\.surface_container_low\.default\.hex_stripped}}/181818/g' \
+    -e 's/{{colors\.surface_container\.default\.hex}}/#1e1e1e/g' \
+    -e 's/{{colors\.surface_container\.default\.hex_stripped}}/1e1e1e/g' \
+    -e 's/{{colors\.surface_container_high\.default\.hex}}/#282828/g' \
+    -e 's/{{colors\.surface_container_high\.default\.hex_stripped}}/282828/g' \
+    -e 's/{{colors\.surface_container_highest\.default\.hex}}/#323232/g' \
+    -e 's/{{colors\.surface_container_highest\.default\.hex_stripped}}/323232/g' \
+    -e 's/{{colors\.surface_variant\.default\.hex}}/#1e1e1e/g' \
+    -e 's/{{colors\.surface_variant\.default\.hex_stripped}}/1e1e1e/g' \
+    -e 's/{{colors\.on_surface\.default\.hex}}/#e0e0e0/g' \
+    -e 's/{{colors\.on_surface\.default\.hex_stripped}}/e0e0e0/g' \
+    -e 's/{{colors\.on_surface_variant\.default\.hex}}/#a0a0a0/g' \
+    -e 's/{{colors\.on_surface_variant\.default\.hex_stripped}}/a0a0a0/g' \
+    -e 's/{{colors\.outline\.default\.hex}}/#616160/g' \
+    -e 's/{{colors\.outline\.default\.hex_stripped}}/616160/g' \
+    -e 's/{{colors\.outline_variant\.default\.hex}}/#333333/g' \
+    -e 's/{{colors\.outline_variant\.default\.hex_stripped}}/333333/g' \
+    -e 's/{{colors\.shadow\.default\.hex}}/#000000/g' \
+    -e 's/{{colors\.shadow\.default\.hex_stripped}}/000000/g' \
+    -e 's/{{colors\.primary\.default\.hex}}/#e68e0d/g' \
+    -e 's/{{colors\.primary\.default\.hex_stripped}}/e68e0d/g' \
+    -e 's/{{colors\.on_primary\.default\.hex}}/#1f1200/g' \
+    -e 's/{{colors\.on_primary\.default\.hex_stripped}}/1f1200/g' \
+    -e 's/{{colors\.primary_container\.default\.hex}}/#513710/g' \
+    -e 's/{{colors\.primary_container\.default\.hex_stripped}}/513710/g' \
+    -e 's/{{colors\.on_primary_container\.default\.hex}}/#ea9217/g' \
+    -e 's/{{colors\.on_primary_container\.default\.hex_stripped}}/ea9217/g' \
+    -e 's/{{colors\.secondary\.default\.hex}}/#f0b35a/g' \
+    -e 's/{{colors\.secondary\.default\.hex_stripped}}/f0b35a/g' \
+    -e 's/{{colors\.on_secondary\.default\.hex}}/#1f1200/g' \
+    -e 's/{{colors\.on_secondary\.default\.hex_stripped}}/1f1200/g' \
+    -e 's/{{colors\.tertiary\.default\.hex}}/#c9a27a/g' \
+    -e 's/{{colors\.tertiary\.default\.hex_stripped}}/c9a27a/g' \
+    -e 's/{{colors\.on_tertiary\.default\.hex}}/#1f1200/g' \
+    -e 's/{{colors\.on_tertiary\.default\.hex_stripped}}/1f1200/g' \
+    -e 's/{{colors\.error\.default\.hex}}/#e57373/g' \
+    -e 's/{{colors\.error\.default\.hex_stripped}}/e57373/g' \
+    -e 's/{{colors\.on_error\.default\.hex}}/#2a0505/g' \
+    -e 's/{{colors\.on_error\.default\.hex_stripped}}/2a0505/g' \
+    -e 's/{{colors\.terminal_background\.default\.hex}}/#121212/g' \
+    -e 's/{{colors\.terminal_background\.default\.hex_stripped}}/121212/g' \
+    -e 's/{{colors\.terminal_foreground\.default\.hex}}/#e0e0e0/g' \
+    -e 's/{{colors\.terminal_foreground\.default\.hex_stripped}}/e0e0e0/g' \
+    -e 's/{{colors\.terminal_selection_bg\.default\.hex}}/#333333/g' \
+    -e 's/{{colors\.terminal_selection_bg\.default\.hex_stripped}}/333333/g' \
+    -e 's/{{colors\.terminal_selection_fg\.default\.hex}}/#e0e0e0/g' \
+    -e 's/{{colors\.terminal_selection_fg\.default\.hex_stripped}}/e0e0e0/g' \
+    -e 's/{{colors\.terminal_cursor\.default\.hex}}/#e0e0e0/g' \
+    -e 's/{{colors\.terminal_cursor\.default\.hex_stripped}}/e0e0e0/g' \
+    -e 's/{{colors\.terminal_cursor_text\.default\.hex}}/#121212/g' \
+    -e 's/{{colors\.terminal_cursor_text\.default\.hex_stripped}}/121212/g' \
+    -e 's/{{colors\.terminal_normal_black\.default\.hex}}/#333333/g' \
+    -e 's/{{colors\.terminal_normal_black\.default\.hex_stripped}}/333333/g' \
+    -e 's/{{colors\.terminal_normal_red\.default\.hex}}/#d35f5f/g' \
+    -e 's/{{colors\.terminal_normal_red\.default\.hex_stripped}}/d35f5f/g' \
+    -e 's/{{colors\.terminal_normal_green\.default\.hex}}/#8fae6b/g' \
+    -e 's/{{colors\.terminal_normal_green\.default\.hex_stripped}}/8fae6b/g' \
+    -e 's/{{colors\.terminal_normal_yellow\.default\.hex}}/#ffc107/g' \
+    -e 's/{{colors\.terminal_normal_yellow\.default\.hex_stripped}}/ffc107/g' \
+    -e 's/{{colors\.terminal_normal_blue\.default\.hex}}/#e68e0d/g' \
+    -e 's/{{colors\.terminal_normal_blue\.default\.hex_stripped}}/e68e0d/g' \
+    -e 's/{{colors\.terminal_normal_magenta\.default\.hex}}/#c77d8a/g' \
+    -e 's/{{colors\.terminal_normal_magenta\.default\.hex_stripped}}/c77d8a/g' \
+    -e 's/{{colors\.terminal_normal_cyan\.default\.hex}}/#bebebe/g' \
+    -e 's/{{colors\.terminal_normal_cyan\.default\.hex_stripped}}/bebebe/g' \
+    -e 's/{{colors\.terminal_normal_white\.default\.hex}}/#a0a0a0/g' \
+    -e 's/{{colors\.terminal_normal_white\.default\.hex_stripped}}/a0a0a0/g' \
+    -e 's/{{colors\.terminal_bright_black\.default\.hex}}/#8a8a8d/g' \
+    -e 's/{{colors\.terminal_bright_black\.default\.hex_stripped}}/8a8a8d/g' \
+    -e 's/{{colors\.terminal_bright_red\.default\.hex}}/#e57373/g' \
+    -e 's/{{colors\.terminal_bright_red\.default\.hex_stripped}}/e57373/g' \
+    -e 's/{{colors\.terminal_bright_green\.default\.hex}}/#a9c885/g' \
+    -e 's/{{colors\.terminal_bright_green\.default\.hex_stripped}}/a9c885/g' \
+    -e 's/{{colors\.terminal_bright_yellow\.default\.hex}}/#ffd54f/g' \
+    -e 's/{{colors\.terminal_bright_yellow\.default\.hex_stripped}}/ffd54f/g' \
+    -e 's/{{colors\.terminal_bright_blue\.default\.hex}}/#f59e0b/g' \
+    -e 's/{{colors\.terminal_bright_blue\.default\.hex_stripped}}/f59e0b/g' \
+    -e 's/{{colors\.terminal_bright_magenta\.default\.hex}}/#dc9aa6/g' \
+    -e 's/{{colors\.terminal_bright_magenta\.default\.hex_stripped}}/dc9aa6/g' \
+    -e 's/{{colors\.terminal_bright_cyan\.default\.hex}}/#eaeaea/g' \
+    -e 's/{{colors\.terminal_bright_cyan\.default\.hex_stripped}}/eaeaea/g' \
+    -e 's/{{colors\.terminal_bright_white\.default\.hex}}/#e0e0e0/g' \
+    -e 's/{{colors\.terminal_bright_white\.default\.hex_stripped}}/e0e0e0/g' \
+    "$src" >"$dst"
+  say "added $dst"
+}
+
+# 1. Layer 2: the per-user copy of the defaults. The repo's .gitkeep files
+# and config/README.md are notes for people working on Tenrin, not config. The
+# screensaver's two files are only there for migrations from before 2026-12-14.
+while IFS= read -r -d '' file; do
+  copy_if_missing "$file" "$data/tenrin/defaults/${file#"$defaults"/}"
+done < <(find -H "$defaults" -type f ! -name .gitkeep ! -path "$defaults/README.md" \
+  ! -path "$defaults/foot/screensaver.ini" ! -path "$defaults/branding/screensaver.txt" -print0 | sort -z)
+
+# 2. The main configs: thin files that load the layers in order.
+copy_if_missing "$defaults/hypr/hyprland.lua" "$config/hypr/hyprland.lua"
+copy_if_missing "$defaults/foot/foot.ini" "$config/foot/foot.ini"
+copy_if_missing "$defaults/nvim/init.lua" "$config/nvim/init.lua"
+copy_if_missing "$defaults/branding/about.txt" "$config/tenrin/branding/about.txt"
+copy_if_missing "$defaults/btop/btop.conf" "$config/btop/btop.conf"
+copy_if_missing "$defaults/gtk-3.0/settings.ini" "$config/gtk-3.0/settings.ini"
+copy_if_missing "$defaults/gtk-4.0/settings.ini" "$config/gtk-4.0/settings.ini"
+
+# qt6ct needs the full path to Noctalia's generated Qt colour scheme.
+qt6ct_conf="$config/qt6ct/qt6ct.conf"
+if [[ ! -e "$qt6ct_conf" && ! -L "$qt6ct_conf" ]]; then
+  install -d "$config/qt6ct"
+  cat >"$qt6ct_conf" <<EOF
+[Appearance]
+color_scheme_path=$config/qt6ct/colors/noctalia.conf
+custom_palette=true
+icon_theme=Papirus-Dark
+EOF
+  say "added $qt6ct_conf"
+fi
+
+# Noctalia merges every *.toml in ~/.config/noctalia/ in order. Link Tenrin's
+# layer-2 defaults at 00-tenrin.toml so migrations update them automatically,
+# while 99-custom.toml (created empty below) stays yours.
+noctalia_defaults="$config/noctalia/00-tenrin.toml"
+if [[ ! -L "$noctalia_defaults" && ! -e "$noctalia_defaults" ]]; then
+  install -d "$config/noctalia"
+  ln -s "$data/tenrin/defaults/noctalia/00-tenrin.toml" "$noctalia_defaults"
+  say "added $noctalia_defaults"
+fi
+# Noctalia finds a theme of our own in its palettes folder.
+noctalia_theme="$config/noctalia/palettes/Matte-Black.json"
+if [[ ! -L "$noctalia_theme" && ! -e "$noctalia_theme" ]]; then
+  install -d "$config/noctalia/palettes"
+  ln -s "$data/tenrin/defaults/noctalia/palettes/Matte-Black.json" "$noctalia_theme"
+  say "added $noctalia_theme"
+fi
+
+# Noctalia encrypts its clipboard and notification history. By default it asks
+# the keyring for the key, so the first thing a new user met was a box about
+# choosing a keyring password. Keep the key in a private file instead; the
+# disk it's on is encrypted. Only before Noctalia has saved anything: a history
+# already locked with the keyring's key couldn't be opened with this one.
+noctalia_state="$state/noctalia"
+noctalia_storage="$config/noctalia/10-tenrin-storage.toml"
+if [[ ! -e "$noctalia_storage" && ! -L "$noctalia_storage" ]] &&
+  ! compgen -G "$noctalia_state/*.enc" >/dev/null &&
+  [[ ! -e "$noctalia_state/settings.toml" && ! -e "$noctalia_state/state.toml" ]]; then
+  mkdir -p "$noctalia_state"
+  if [[ ! -s "$noctalia_state/storage.key" ]]; then
+    (umask 077 && od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n' >"$noctalia_state/storage.key.new")
+    mv "$noctalia_state/storage.key.new" "$noctalia_state/storage.key"
+  fi
+  cat >"$noctalia_storage" <<EOF
+# Written once by tenrin-setup-user. Noctalia's clipboard and notification
+# history is encrypted with the key in this file. Keep the two together:
+# without the key, that history can't be opened.
+[storage]
+key_source = "file"
+key_file = "$noctalia_state/storage.key"
+EOF
+  say "added $noctalia_storage and its key"
+fi
+
+# The folder the wallpaper picker shows and Wallhaven saves to.
+# Tenrin's own is linked in when the folder is made, so deleting it lasts.
+if [[ ! -d "$HOME/Pictures/Wallpapers" ]]; then
+  mkdir -p "$HOME/Pictures/Wallpapers"
+  for picture in "$share"/wallpapers/*.{jpg,webp}; do
+    [[ ! -e "$picture" ]] || ln -s "$picture" "$HOME/Pictures/Wallpapers/"
+  done
+fi
+
+# 3. Layer 3: the user's own files, created empty and never written again.
+for own in "$config/hypr/custom.lua" "$config/foot/custom.ini" "$config/nvim/lua/custom.lua" \
+  "$config/bash/custom.bash" "$config/noctalia/99-custom.toml" \
+  "$config/tenrin/commandbar/commands"; do
+  if [[ ! -e "$own" && ! -L "$own" ]]; then
+    mkdir -p "$(dirname "$own")"
+    : >"$own"
+    say "added $own (yours to edit)"
+  fi
+done
+
+# foot.ini includes foot-text-size.ini (written by `tenrin text-size`); create
+# it empty on first run so foot always loads cleanly.
+foot_size="$data/tenrin/current/foot-text-size.ini"
+if [[ ! -e "$foot_size" && ! -L "$foot_size" ]]; then
+  mkdir -p "$(dirname "$foot_size")"
+  : >"$foot_size"
+  say "added $foot_size"
+fi
+
+# 4. ~/.bashrc. Bash has no include setting, and terminals start shells that
+# read only ~/.bashrc, so this is the one way to start Starship for every
+# terminal. Replaced only when it holds nothing of the user's: missing, or a
+# byte-for-byte copy of Arch's default. Never when it's a link (dotfiles).
+bashrc="$HOME/.bashrc"
+bashrc_is_replaceable() {
+  [[ -L "$bashrc" ]] && return 1
+  [[ ! -e "$bashrc" ]] && return 0
+  [[ -f "$skel_bashrc" ]] && cmp -s "$bashrc" "$skel_bashrc"
+}
+if bashrc_is_replaceable; then
+  install -m 0644 "$defaults/bash/bashrc" "$bashrc"
+  say "added $bashrc"
+elif ! grep -qs 'tenrin/defaults/bash/rc' "$bashrc"; then
+  say "left $bashrc alone because it's your own; for Tenrin's prompt, add:" >&2
+  # shellcheck disable=SC2016 # printed for the user to copy, not expanded
+  say '  . "${XDG_DATA_HOME:-$HOME/.local/share}/tenrin/defaults/bash/rc"' >&2
+fi
+
+# 5. Seed initial Matte Black theme files for any target not written yet, so
+# Hyprland, foot, btop, Neovim, GTK/Qt, Flea and Tenrin apps start cleanly in
+# the Matte Black theme before Noctalia's daemon applies templates live.
+tmpl_dir="$data/tenrin/defaults/noctalia/templates"
+seed_from_template "$tmpl_dir/hyprland.lua" "$data/tenrin/current/theme/hyprland.lua"
+seed_from_template "$tmpl_dir/neovim.lua" "$data/tenrin/current/theme/nvim/colors/tenrin.lua"
+seed_from_template "$tmpl_dir/tenrin-ui.json" "$data/tenrin/current/theme/tenrin-ui.json"
+seed_from_template "$tmpl_dir/flea.toml" "$config/flea/colors.toml"
+seed_from_template "$tmpl_dir/foot-live.env" "$data/tenrin/current/theme/foot-live.env"
+seed_from_template "$tmpl_dir/about-mark.svg" "$data/tenrin/current/theme/about-mark.svg"
+seed_from_template "$tmpl_dir/lock.conf" "$data/tenrin/current/theme/lock.conf"
+seed_from_template "$tmpl_dir/lock-finger.svg" "$data/tenrin/current/theme/lock-finger.svg"
+seed_from_template "$tmpl_dir/capture.env" "$data/tenrin/current/theme/capture.env"
+seed_from_template "$tmpl_dir/satty.toml" "$data/tenrin/current/theme/satty.toml"
+seed_from_template "$tmpl_dir/satty.css" "$data/tenrin/current/theme/satty.css"
+
+# Satty reads ~/.config/satty/overrides.css; import Tenrin's live theme CSS
+# unless the user already created their own file (layer 3 is never overwritten).
+satty_css="$config/satty/overrides.css"
+if [[ ! -e "$satty_css" && ! -L "$satty_css" ]]; then
+  install -d "$config/satty"
+  printf '@import url("%s/tenrin/current/theme/satty.css");\n' "$data" >"$satty_css"
+  say "added $satty_css"
+fi
+
+noctalia_builtin="/usr/share/noctalia/assets/templates"
+if [[ -d "$noctalia_builtin" ]]; then
+  seed_from_template "$noctalia_builtin/foot/foot" "$config/foot/themes/noctalia"
+  seed_from_template "$noctalia_builtin/btop/btop.theme" "$config/btop/themes/noctalia.theme"
+  seed_from_template "$noctalia_builtin/gtk/gtk3.css" "$config/gtk-3.0/noctalia.css"
+  seed_from_template "$noctalia_builtin/gtk/gtk4.css" "$config/gtk-4.0/noctalia.css"
+  seed_from_template "$noctalia_builtin/qt/qtct.conf" "$config/qt6ct/colors/noctalia.conf"
+else
+  # Fallback when Noctalia is not installed (e.g. host unit checks).
+  if [[ ! -e "$config/foot/themes/noctalia" && ! -L "$config/foot/themes/noctalia" ]]; then
+    install -d "$config/foot/themes"
+    cat >"$config/foot/themes/noctalia" <<'EOF'
+[colors-dark]
+foreground=e0e0e0
+background=121212
+regular0=333333
+regular1=d35f5f
+regular2=8fae6b
+regular3=ffc107
+regular4=e68e0d
+regular5=c77d8a
+regular6=bebebe
+regular7=a0a0a0
+bright0=8a8a8d
+bright1=e57373
+bright2=a9c885
+bright3=ffd54f
+bright4=f59e0b
+bright5=dc9aa6
+bright6=eaeaea
+bright7=e0e0e0
+selection-foreground=e0e0e0
+selection-background=333333
+cursor=121212 e0e0e0
+EOF
+    say "added $config/foot/themes/noctalia"
+  fi
+  if [[ ! -e "$config/btop/themes/noctalia.theme" && ! -L "$config/btop/themes/noctalia.theme" ]]; then
+    install -d "$config/btop/themes"
+    cat >"$config/btop/themes/noctalia.theme" <<'EOF'
+theme[main_bg]="#121212"
+theme[main_fg]="#e0e0e0"
+theme[title]="#e68e0d"
+theme[hi_fg]="#c9a27a"
+theme[selected_bg]="#323232"
+theme[selected_fg]="#e0e0e0"
+theme[inactive_fg]="#a0a0a0"
+theme[proc_misc]="#f0b35a"
+theme[cpu_box]="#616160"
+theme[mem_box]="#616160"
+theme[net_box]="#616160"
+theme[proc_box]="#616160"
+theme[div_line]="#333333"
+theme[temp_start]="#e68e0d"
+theme[temp_mid]="#f0b35a"
+theme[temp_end]="#c9a27a"
+theme[cpu_start]="#e68e0d"
+theme[cpu_mid]="#f0b35a"
+theme[cpu_end]="#c9a27a"
+theme[free_start]="#e68e0d"
+theme[free_mid]="#f0b35a"
+theme[free_end]="#c9a27a"
+theme[cached_start]="#e68e0d"
+theme[cached_mid]="#f0b35a"
+theme[cached_end]="#c9a27a"
+theme[available_start]="#e68e0d"
+theme[available_mid]="#f0b35a"
+theme[available_end]="#c9a27a"
+theme[used_start]="#e68e0d"
+theme[used_mid]="#f0b35a"
+theme[used_end]="#c9a27a"
+theme[download_start]="#e68e0d"
+theme[download_mid]="#f0b35a"
+theme[download_end]="#c9a27a"
+theme[upload_start]="#e68e0d"
+theme[upload_mid]="#f0b35a"
+theme[upload_end]="#c9a27a"
+EOF
+    say "added $config/btop/themes/noctalia.theme"
+  fi
+fi
+
+for gtk_dir in "$config/gtk-3.0" "$config/gtk-4.0"; do
+  if [[ -f "$gtk_dir/noctalia.css" ]]; then
+    if [[ ! -e "$gtk_dir/noctalia-extensions.css" && ! -L "$gtk_dir/noctalia-extensions.css" ]]; then
+      : >"$gtk_dir/noctalia-extensions.css"
+      say "added $gtk_dir/noctalia-extensions.css"
+    fi
+    if [[ ! -e "$gtk_dir/gtk.css" && ! -L "$gtk_dir/gtk.css" ]]; then
+      printf '@import url("noctalia.css");\n' >"$gtk_dir/gtk.css"
+      say "added $gtk_dir/gtk.css"
+    fi
+  fi
+done

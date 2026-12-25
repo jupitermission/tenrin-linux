@@ -1,0 +1,200 @@
+# Maintainer: The Tenrin Project
+#
+# The meta-package: the whole Tenrin desktop in one name. It carries Tenrin's
+# default configs (layer 1), the migrations, three small scripts,
+# the system's name (os-release) and the font rules, and depends on
+# every app the desktop needs.
+#
+# Builds from a tarball of the committed source, made by ./make-source.sh
+# (run it first), so the package always matches the commit it was built from.
+
+pkgname=tenrin-desktop
+pkgver=0.1.0
+pkgrel=100
+pkgdesc="The Tenrin Linux desktop, an Arch-based distribution: default configs and apps"
+arch=('any')
+url="https://github.com/jupitermission/tenrin-linux"
+license=('MIT')
+depends=(
+  # Tenrin's own CLI tool.
+  'tenrin-cli>=0.15.0'
+  # The disk password screen in the start-up files, the start-up cover, the
+  # sign-in screen and the shutdown screen (the Tenrin menu shuts down through it)
+  'tenrin-plymouth>=0.10.0'
+  # Trust in Tenrin's signing key, and where its packages come from, so new
+  # keys and mirrors reach every machine with the next update
+  'tenrin-keyring' 'tenrin-mirrorlist'
+  # Files, which Arch's repositories don't have, packaged by Tenrin
+  'tenrin-flea'
+  # The desktop, Noctalia shell (bar, launcher, notifications, controls,
+  # lock screen, wallpaper, idle, night light) and the terminal
+  'tenrin-hyprland' 'noctalia' 'tenrin-hyprbars' 'hyprpicker'
+  # The lock screen, and locking before sleep
+  'hyprlock' 'hypridle'
+  # GTK's portal tells apps whether it's dark or light, and its picker stands
+  # behind Flea only if Flea's portal backend can't answer
+  'pacman-contrib' 'xdg-desktop-portal-hyprland' 'xdg-desktop-portal-gtk'
+  'ffmpeg' 'xdg-utils'
+  # Lets Files open a text file in Neovim in the terminal
+  'xdg-terminal-exec'
+  # Tenrin's own apps on tenrin-ui
+  'tenrin-radio' 'tenrin-write' 'tenrin-commandbar'
+  'foot' 'fastfetch' 'starship' 'bash' 'bash-completion'
+  # Two fonts, one job each, Nerd Font symbols, and toolkit theming (Papirus
+  # icons, adw-gtk3 for GTK3 apps, qt6ct for Qt6 apps)
+  'ttf-jetbrains-mono' 'inter-font' 'ttf-nerd-fonts-symbols' 'fontconfig'
+  'papirus-icon-theme' 'adw-gtk-theme' 'qt6ct'
+  'gsettings-desktop-schemas'
+  # Used by the configs and scripts: keys, brightness, About, the
+  # shortcut list (less)
+  'brightnessctl' 'playerctl' 'jq' 'procps-ng' 'systemd' 'less'
+  # The wallpaper and About's Core mark: their masters drawn at the right size, then as an image
+  # the terminal can show
+  'librsvg' 'imagemagick'
+  # Wallhaven's crop (with imagemagick)
+  'python'
+  # Signing in after signing out: greetd, with Tenrin's own screen, or plain
+  # text (agreety) if that can't be drawn
+  'greetd' 'greetd-agreety'
+  # Sound, networks, Bluetooth, printing, compressed swap, and power profiles
+  'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'wireplumber' 'rtkit'
+  'networkmanager' 'bluez' 'bluez-utils' 'upower' 'power-profiles-daemon'
+  'zram-generator'
+  # notify-send, for scripts to send a notification to the shell
+  'libnotify'
+  # Copying and pasting from scripts, and the clipboard history's watchers
+  'wl-clipboard'
+  # Mounting drives and letting go of them safely (tenrin-drives)
+  'udisks2'
+  # Outputs, microphones and each app's sound (tenrin-controls)
+  'libpulse'
+  'cups' 'system-config-printer'
+  # Snapshots and the boot loader. The Limine snapshot tools are not here:
+  # they take over kernel updates, so they're only for a Limine install.
+  'snapper' 'limine'
+  # Neovim, set up as LazyVim, and what it needs
+  'neovim' 'git' 'curl' 'gcc' 'tree-sitter-cli' 'fd' 'ripgrep' 'fzf'
+  # Core terminal apps
+  'bat' 'eza' 'zoxide' 'btop' 'tldr'
+  # Core desktop apps: one for each everyday job. Bigger or more personal
+  # ones (office files, passwords, dictation) are for people to choose.
+  'chromium' 'papers' 'imv' 'mpv' 'fcitx5' 'gpu-screen-recorder'
+  'grim' 'slurp' 'satty' 'wtype'
+)
+# Retired Tenrin packages are removed on upgrade. Independent installs stay.
+conflicts=('tenrin-themes' 'tenrin-departure-mono' 'tenrin-cliamp' 'tenrin-shell' 'tenrin-files' 'tenrin-screenshot')
+replaces=('tenrin-themes' 'tenrin-departure-mono' 'tenrin-cliamp' 'tenrin-shell' 'tenrin-files' 'tenrin-screenshot')
+install=tenrin-desktop.install
+source=("${pkgname}-${pkgver}.tar.gz")
+# Made locally from a commit, not downloaded, so there is no fixed checksum.
+sha256sums=('SKIP')
+
+package() {
+  local top="$srcdir/${pkgname}-${pkgver}"
+  local here="$top/packages/tenrin-desktop"
+  local share="$pkgdir/usr/share/tenrin"
+
+  # Layer 1 and the migrations. The repo's notes for people working on
+  # Tenrin (.gitkeep, the README files) stay behind.
+  # Only file selection goes to GNOME. Keep Hyprland's screen sharing.
+  install -Dm0644 "$here/hyprland-portals.conf" "$pkgdir/etc/xdg/xdg-desktop-portal/hyprland-portals.conf"
+  # Which app opens which kind of file.
+  install -Dm0644 "$here/mimeapps.list" "$pkgdir/usr/share/applications/mimeapps.list"
+  install -d "$share"
+  cp -r --no-preserve=ownership "$top/config" "$share/defaults"
+  install -Dm0644 -t "$share/identity/" \
+    "$top/assets/identity/core-ivory.svg" \
+    "$top/assets/identity/core-ink.svg" \
+    "$top/assets/identity/orbital-contours-reduced.svg" \
+    "$top/assets/identity/orbit-ivory.svg"
+  install -Dm0644 -t "$share/wallpapers/" "$top/assets/wallpapers/dark-waters.webp" \
+    "$top/assets/wallpapers/ship-at-sea.jpg" "$top/assets/wallpapers/dot-hands.webp"
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$top/assets/wallpapers/LICENSE.omarchy"
+  install -Dm0644 -t "$share/noctalia-plugins/bar-toggles/" \
+    "$here/noctalia-plugins/bar-toggles/plugin.toml" \
+    "$here/noctalia-plugins/bar-toggles/caffeine.luau" \
+    "$here/noctalia-plugins/bar-toggles/dnd.luau" \
+    "$here/noctalia-plugins/bar-toggles/sudoless.luau"
+  cp -r --no-preserve=ownership "$here/noctalia-plugins/shared" \
+    "$here/noctalia-plugins/drives" "$here/noctalia-plugins/menus" "$share/noctalia-plugins/"
+  cp -r --no-preserve=ownership "$here/noctalia-plugins/wallhaven" "$share/noctalia-plugins/wallhaven"
+  install -d "$share/migrations"
+  find "$top/migrations" -maxdepth 1 -type f ! -name README.md \
+    -exec install -m0755 -t "$share/migrations/" {} +
+  find "$share" \( -name .gitkeep -o -path "$share/defaults/README.md" \) -delete
+  find "$share" -type d -exec chmod 0755 {} +
+  find "$share" -type f -exec chmod 0644 {} +
+
+  # Signing in (tenrin-signin-config writes the rest).
+  install -Dm0755 "$here/tenrin-wait-display" "$pkgdir/usr/lib/tenrin/tenrin-wait-display"
+  install -Dm0755 "$here/tenrin-signin" "$pkgdir/usr/lib/tenrin/tenrin-signin"
+  install -Dm0755 "$here/tenrin-start-desktop" "$pkgdir/usr/lib/tenrin/tenrin-start-desktop"
+  install -Dm0755 "$here/tenrin-power-button" "$pkgdir/usr/lib/tenrin/tenrin-power-button"
+  install -Dm0755 "$here/tenrin-desktop-drawn" "$pkgdir/usr/lib/tenrin/tenrin-desktop-drawn"
+  install -Dm0644 "$here/tenrin-signin.sysusers" "$pkgdir/usr/lib/sysusers.d/tenrin-signin.conf"
+  install -Dm0644 "$here/greetd-tenrin.conf" "$pkgdir/usr/lib/systemd/system/greetd.service.d/10-tenrin.conf"
+
+  # Starting up: don't wait for the network, or redo an update's work.
+  install -Dm0644 "$here/systemd-user-sessions.service" "$pkgdir/etc/systemd/system/systemd-user-sessions.service"
+  install -Dm0644 "$here/tenrin-update-done.hook" "$pkgdir/usr/share/libalpm/hooks/zz-tenrin-update-done.hook"
+
+  # Shutting down doesn't wait long for a stuck program. In /usr/lib, so a file
+  # in /etc wins.
+  install -Dm0644 "$here/shutdown-system.conf" "$pkgdir/usr/lib/systemd/system.conf.d/10-tenrin-shutdown.conf"
+  install -Dm0644 "$here/shutdown-user.conf" "$pkgdir/usr/lib/systemd/user.conf.d/10-tenrin-shutdown.conf"
+  install -Dm0644 "$here/shutdown-session.conf" "$pkgdir/usr/lib/systemd/system/user@.service.d/10-tenrin-shutdown.conf"
+
+  # The scripts.
+  local script
+  for script in tenrin-setup-user tenrin-gpu-detect tenrin-about tenrin-lock tenrin-sudoless tenrin-screenshot tenrin-record tenrin-drives tenrin-controls tenrin-signin-config tenrin-leave; do
+    install -Dm0755 "$here/$script" "$pkgdir/usr/bin/$script"
+  done
+  install -Dm0755 "$here/tenrin-sudoless-apply" "$pkgdir/usr/lib/tenrin/tenrin-sudoless-apply"
+  install -Dm0644 "$here/org.tenrinlinux.sudoless.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/org.tenrinlinux.sudoless.policy"
+
+  # tenrin-setup-user at every login, for every user, before the desktop
+  # starts; the link switches it on, as gnupg and dbus ship theirs.
+  install -Dm0644 "$here/tenrin-setup-user.service" "$pkgdir/usr/lib/systemd/user/tenrin-setup-user.service"
+  install -d "$pkgdir/usr/lib/systemd/user/default.target.wants"
+  ln -s ../tenrin-setup-user.service "$pkgdir/usr/lib/systemd/user/default.target.wants/tenrin-setup-user.service"
+
+  # The time zone, set once when a new install is first online. The hook must
+  # be root's and runnable, or NetworkManager won't run it.
+  install -Dm0755 "$here/tenrin-time-zone" "$pkgdir/usr/lib/tenrin/tenrin-time-zone"
+  install -Dm0644 "$here/tenrin-time-zone.service" "$pkgdir/usr/lib/systemd/system/tenrin-time-zone.service"
+  install -Dm0755 "$here/50-tenrin-time-zone" "$pkgdir/usr/lib/NetworkManager/dispatcher.d/50-tenrin-time-zone"
+
+  # Live recolouring helper for open foot terminals (Noctalia post_hook).
+  install -Dm0755 "$here/tenrin-recolour-foot" "$pkgdir/usr/lib/tenrin/tenrin-recolour-foot"
+
+  # Asks whether to keep a restore point started from the boot menu.
+  install -Dm0755 "$here/tenrin-restore-prompt" "$pkgdir/usr/lib/tenrin/tenrin-restore-prompt"
+  # The window its button opens, and tenrin-plymouth's Repair button.
+  install -Dm0755 "$here/tenrin-menu-job" "$pkgdir/usr/lib/tenrin/tenrin-menu-job"
+
+  # bat's theme, prepared when bat or the theme changes.
+  install -Dm0644 "$here/tenrin-bat.hook" "$pkgdir/usr/share/libalpm/hooks/tenrin-bat.hook"
+
+  # About's fastfetch config is system-wide: fastfetch has no include setting.
+  install -d "$pkgdir/etc/xdg/fastfetch"
+  ln -s /usr/share/tenrin/defaults/fastfetch/config.jsonc "$pkgdir/etc/xdg/fastfetch/config.jsonc"
+
+  # The system's name, linked from /etc/os-release by the tmpfiles rule.
+  install -Dm0644 "$here/os-release" "$pkgdir/usr/lib/tenrin/os-release"
+  install -Dm0644 "$here/tenrin-release.tmpfiles" "$pkgdir/usr/lib/tmpfiles.d/00-tenrin-release.conf"
+
+  # Compressed swap in RAM, memory tuning, and per-drive I/O schedulers.
+  install -Dm0644 "$here/10-tenrin-zram.conf" "$pkgdir/usr/lib/systemd/zram-generator.conf.d/10-tenrin.conf"
+  install -Dm0644 "$here/50-tenrin-memory.conf" "$pkgdir/usr/lib/sysctl.d/50-tenrin-memory.conf"
+  install -Dm0644 "$here/60-tenrin-iosched.rules" "$pkgdir/usr/lib/udev/rules.d/60-tenrin-iosched.rules"
+
+  # The font rules: Inter as sans-serif, JetBrains Mono as monospace, icons
+  # from Symbols Nerd Font. fontconfig's pacman hook links conf.default into
+  # /etc/fonts/conf.d.
+  install -Dm0644 "$here/50-tenrin-fonts.conf" "$pkgdir/usr/share/fontconfig/conf.avail/50-tenrin-fonts.conf"
+  install -d "$pkgdir/usr/share/fontconfig/conf.default"
+  ln -s ../conf.avail/50-tenrin-fonts.conf "$pkgdir/usr/share/fontconfig/conf.default/50-tenrin-fonts.conf"
+
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$top/LICENSE" "$top/NOTICE"
+}

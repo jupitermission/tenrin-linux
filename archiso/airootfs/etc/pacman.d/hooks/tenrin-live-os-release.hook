@@ -1,0 +1,14 @@
+# Names the live system Tenrin Linux. /etc/os-release belongs to the
+# filesystem package, so a file of our own can't sit there; after filesystem
+# is installed (while the ISO is built) or updated, this points the link at
+# Tenrin's file instead. Runs inside the live system's root.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+
+[Action]
+Description = Naming the live system Tenrin Linux...
+When = PostTransaction
+Exec = /usr/bin/ln -sf ../usr/lib/tenrin-live/os-release /etc/os-release

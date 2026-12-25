@@ -1,0 +1,108 @@
+# Maintainer: The Tenrin Project
+#
+# LocalSend: send files to nearby devices over the local network, with no
+# account and no internet. Written for Tenrin from LocalSend's README
+# ("Getting Started", "Building") and its Linux build files.
+#
+# The app is Flutter with a Rust library. Flutter isn't in Arch's
+# repositories: fvm (in Arch's extra) installs the exact Flutter that
+# LocalSend names in .fvmrc. The Rust library is built by cargokit, which
+# asks rustup for a toolchain; Arch packages use Arch's own Rust, so a
+# stand-in rustup answers cargokit's questions and runs Arch's cargo.
+# prepare() does every download, so build() only compiles.
+
+pkgname=tenrin-localsend
+_name=localsend
+pkgver=1.19.0
+pkgrel=3
+pkgdesc="Send files to nearby devices, no account needed (packaged for Tenrin Linux)"
+arch=('x86_64')
+url="https://github.com/localsend/localsend"
+license=('Apache-2.0')
+# GTK for the window, Ayatana for the tray icon, xdg-user-dirs for the
+# Downloads folder (LocalSend's own Debian package lists the last two).
+depends=('gcc-libs' 'glib2' 'glibc' 'gtk3' 'hicolor-icon-theme'
+         'libayatana-appindicator' 'xdg-user-dirs')
+makedepends=('cargo' 'clang' 'cmake' 'fvm' 'git' 'ninja' 'patchelf' 'pkgconf')
+provides=('localsend')
+conflicts=('localsend' 'localsend-bin')
+# Arch's link-time optimisation flags are for GCC; Flutter links with clang.
+options=('!lto')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('2906534b592685b98692d934805dbedd8158d62eec9931874250a010bfffa79b')
+
+_setup() {
+  # Every download and cache stays inside the build folder.
+  export CARGO_HOME="$srcdir/cargo" PUB_CACHE="$srcdir/pub" FVM_CACHE_PATH="$srcdir/fvm"
+  export FLUTTER_SUPPRESS_ANALYTICS=true
+  # The stand-in rustup: one toolchain, the host's target, nothing to
+  # install, and `rustup run <toolchain> cargo …` runs Arch's cargo.
+  mkdir -p "$srcdir/stand-in"
+  cat >"$srcdir/stand-in/rustup" <<'END'
+#!/bin/sh
+case "$1 $2" in
+  "toolchain list") echo "stable-x86_64-unknown-linux-gnu (default)" ;;
+  "target list") echo "x86_64-unknown-linux-gnu" ;;
+  "toolchain install" | "target add" | "component add") ;;
+  run\ *) shift 2; exec "$@" ;;
+  *) echo "rustup stand-in: $*: not supported" >&2; exit 1 ;;
+esac
+END
+  chmod 755 "$srcdir/stand-in/rustup"
+  export PATH="$srcdir/stand-in:$PATH"
+}
+
+prepare() {
+  _setup
+  cd "$_name-$pkgver"
+  cargo fetch --locked --target x86_64-unknown-linux-gnu
+  cd app
+  fvm install
+  fvm flutter config --no-analytics
+  fvm flutter pub get --enforce-lockfile
+}
+
+build() {
+  _setup
+  export CARGO_NET_OFFLINE=true
+  cd "$_name-$pkgver/app"
+  fvm flutter build linux --release --no-pub
+}
+
+package() {
+  cd "$_name-$pkgver"
+  local bundle=app/build/linux/x64/release/bundle
+  # Flutter's bundle: the program, lib/ beside it (the Rust library
+  # included) and data/. The program looks for both beside itself.
+  install -d "$pkgdir/usr/lib/localsend" "$pkgdir/usr/bin"
+  cp -r --no-preserve=ownership "$bundle"/. "$pkgdir/usr/lib/localsend/"
+  ln -s /usr/lib/localsend/localsend_app "$pkgdir/usr/bin/localsend"
+  # Flutter's plugin libraries look for libflutter_linux_gtk.so in the
+  # build folder (a RUNPATH namcap rightly calls insecure: on the user's
+  # machine, anyone could make that folder). It sits beside them in lib/.
+  local lib
+  for lib in "$pkgdir"/usr/lib/localsend/lib/*.so; do
+    if patchelf --print-rpath "$lib" | grep -qF "$srcdir"; then
+      patchelf --set-rpath '$ORIGIN' "$lib"
+    fi
+  done
+
+  install -Dm644 app/assets/img/logo-512.png \
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/localsend.png"
+  # Named after the window's app ID (app/linux/CMakeLists.txt), so the
+  # launcher and Hyprland match the window to this entry and its icon.
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/org.localsend.localsend_app.desktop" <<END
+[Desktop Entry]
+Type=Application
+Name=LocalSend
+GenericName=File sharing
+Comment=Send files to nearby devices
+Exec=localsend
+Icon=localsend
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=Sharing;LAN;Files;
+StartupWMClass=org.localsend.localsend_app
+END
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

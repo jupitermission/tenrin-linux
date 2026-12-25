@@ -1,0 +1,35 @@
+# Maintainer: The Tenrin Project
+#
+# try: dated scratch folders for quick experiments, found again by fuzzy
+# search. One Ruby program (try.rb) with two library files, run by try's own
+# launcher (bin/try). Written for Tenrin from try's README and gemspec.
+#
+# `try init` writes a shell function that calls try by its own path, so the
+# files stay together in /usr/lib/try and /usr/bin/try is a link to the
+# launcher (Ruby follows the link to find try.rb). Tenrin's bash settings
+# (config/bash/rc) run `try init` the first time you type try.
+
+pkgname=tenrin-try
+_name=try
+pkgver=1.10.1
+pkgrel=2
+pkgdesc="Dated scratch folders for quick experiments (packaged for Tenrin Linux)"
+arch=('any')
+url="https://github.com/tobi/try"
+license=('MIT')
+depends=('ruby')
+optdepends=('git: try . and try clone, for worktrees and clones')
+provides=('try')
+conflicts=('try')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('4520a71a2485e04b09a93514d4818ad24800ea4738b8dceba24e941cbe2fc879')
+
+package() {
+  cd "$_name-$pkgver"
+  install -Dm755 try.rb -t "$pkgdir/usr/lib/try/"
+  install -Dm755 bin/try -t "$pkgdir/usr/lib/try/bin/"
+  install -Dm644 lib/*.rb -t "$pkgdir/usr/lib/try/lib/"
+  install -d "$pkgdir/usr/bin"
+  ln -s /usr/lib/try/bin/try "$pkgdir/usr/bin/try"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

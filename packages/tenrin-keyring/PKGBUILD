@@ -1,0 +1,27 @@
+# Maintainer: The Tenrin Project
+#
+# The public key that signs Tenrin's packages, for pacman's keyring. After
+# Arch's archlinux-keyring: pacman-key --populate tenrin reads the three
+# files and trusts the keys in tenrin-trusted. The private key never comes
+# near this folder (README.md).
+
+pkgname=tenrin-keyring
+pkgver=20261208
+pkgrel=2
+pkgdesc="Tenrin Linux package signing keys"
+arch=('any')
+url="https://github.com/jupitermission/tenrin-linux"
+license=('MIT')
+install=tenrin-keyring.install
+source=('tenrin.gpg' 'tenrin-trusted' 'tenrin-revoked' 'LICENSE')
+# Pinned, so a swapped key fails the build.
+sha256sums=('e467c8a024af1b88befeeb425fbed9b98f42c5b2c6b78d80586435324809a1df'
+            '1230233abf04c5817c2224c8db392bb0349dfee0ae12436cee3938d03efe0bef'
+            'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+            '2a0532026ead73d4a5b39d479a842e0558d812687d97797820576eec9c453e7f')
+
+package() {
+  install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings/" \
+    tenrin.gpg tenrin-trusted tenrin-revoked
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
+}

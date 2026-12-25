@@ -1,0 +1,4 @@
+# A stick has a "first start" every time, and systemd then switches on every
+# service its own list names. One of them (systemd-resolved) listens to the
+# network. The stick starts only what its folders here switch on.
+disable *

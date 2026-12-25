@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# tenrin-about: About, the window with the emblem and this computer's
+# details (fastfetch, laid out by config/fastfetch/config.jsonc).
+#
+#   tenrin-about           open About in its own window; any key closes it
+#   tenrin-about --size    print the columns and rows About needs
+#   tenrin-about --show    draw About in this terminal, redrawn when it resizes
+#   tenrin-about --font    print the terminal's font, e.g. "JetBrains Mono, 10.5 pt"
+#   tenrin-about --colours print a dot in each of the theme's colours
+#
+# The emblem is drawn as an image, in outline as it is wherever it's large, in
+# the theme's own three main colours; without a theme, ivory on a dark
+# background and ink on a light one. If the
+# terminal can't show images, the name stands there as text instead. Put your
+# own text picture in ~/.config/tenrin/branding/about.txt to replace it.
+#
+# The window is sized to what it will show, measured each time: the mark (or
+# your own picture) plus the longest line of details,
+# so a long processor name still fits. Hyprland keeps it within the screen
+# (config/hypr/windowrules.lua, app ID tenrin.about); if the screen is too
+# small, About redraws to fit the smaller window.
+set -euo pipefail
+
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+logo="$config/tenrin/branding/about.txt"
+share="${TENRIN_SHARE_DIR:-/usr/share/tenrin}"
+colours="$config/foot/themes/noctalia"
+theme_mark="$data/tenrin/current/theme/about-mark.svg"
+
+# The space kept for the Core mark, in characters. A character is a little
+# over twice as tall as it's wide, so this is near enough square; the mark is
+# made to fit inside it, always square.
+mark_cols=36
+mark_rows=16
+
+# The logo's padding in config/fastfetch/config.jsonc: 2 left, 4 right, 1 on top.
+logo_sides=6
+logo_top=1
+
+# font: foot's font, following its include= lines in order (a later setting
+# wins, as in foot). fastfetch reads only foot's main file, so it can't.
+font() {
+  local found=""
+  read_ini() {
+    local file="${1/#\~/$HOME}" line section="main"
+    [[ -r $file ]] || return 0
+    while IFS= read -r line || [[ -n $line ]]; do
+      line="${line%%#*}"
+      line="${line#"${line%%[![:space:]]*}"}"
+      line="${line%"${line##*[![:space:]]}"}"
+      local key="${line%%=*}" value="${line#*=}"
+      key="${key%"${key##*[![:space:]]}"}"
+      value="${value#"${value%%[![:space:]]*}"}"
+      if [[ $line == "["*"]" ]]; then
+        section="${line:1:${#line}-2}"
+      elif [[ $line == *=* && $key == include ]]; then
+        read_ini "$value"
+      elif [[ $line == *=* && $key == font && $section == main ]]; then
+        found="$value"
+      fi
+    done <"$file"
+  }
+  read_ini "$config/foot/foot.ini"
+  # foot's own default, when nothing sets a font.
+  [[ -n $found ]] || found="monospace:size=8"
+  found="${found%%,*}" # the first font of a fallback list
+  local name="${found%%:*}" size="8"
+  if [[ $found =~ :size=([0-9.]+) ]]; then
+    size="${BASH_REMATCH[1]}"
+  fi
+  echo "$name, $size pt"
+}
+
+# colours: a dot in each of the theme's colours. They are the terminal's own,
+# which every theme sets, so they are always the real ones.
+colours() {
+  local dots="" colour
+  for colour in 31 33 32 36 34 35; do
+    dots+=$'\e['"${colour}m●"$'\e[0m '
+  done
+  echo "${dots% }"
+}
+
+# width of each line, in terminal columns, ignoring colour codes.
+columns() {
+  sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e 's/\$[0-9]//g' | LC_ALL=C.UTF-8 wc -L
+}
+
+# own_picture: whether about.txt is the user's own, not the name Tenrin ships.
+own_picture() {
+  [[ -r $logo ]] && ! cmp -s "$logo" "$share/defaults/branding/about.txt"
+}
+
+# ask <question> <last character of the answer>: asks the terminal something
+# (an escape sequence) and prints its answer; fails if none comes.
+ask() {
+  local answer=""
+  printf '%b' "$1" >/dev/tty
+  IFS= read -rs -t 0.5 -d "$2" answer </dev/tty || return 1
+  printf '%s' "$answer"
+}
+
+# draw_mark <file>: the Core mark as a sixel image (a picture a terminal can
+# show) in <file>, for this terminal: its character size in pixels gives the
+# mark's size, its background colour which master to use. Fails if the
+# terminal can't show images or doesn't say. Sets mark_w, the characters the
+# mark is wide.
+draw_mark() {
+  local answer cell_w cell_h side master="$theme_mark" ink="" red green blue
+  command -v rsvg-convert >/dev/null && command -v magick >/dev/null || return 1
+  # What it can do: 4 in the list is sixel images.
+  answer="$(ask '\e[c' c)" || return 1
+  [[ ";${answer#*\?};" == *";4;"* ]] || return 1
+  # The size of a character: "6;height;width".
+  answer="$(ask '\e[16t' t)" || return 1
+  [[ $answer =~ 6\;([0-9]+)\;([0-9]+)$ ]] || return 1
+  cell_h="${BASH_REMATCH[1]}" cell_w="${BASH_REMATCH[2]}"
+  ((cell_h > 0 && cell_w > 0)) || return 1
+  # The background: "rgb:RRRR/GGGG/BBBB", ended by a bell, as the question is.
+  answer="$(ask '\e]11;?\a' $'\a')" || return 1
+  [[ $answer =~ rgb:([0-9a-fA-F]{2})[0-9a-fA-F]*/([0-9a-fA-F]{2})[0-9a-fA-F]*/([0-9a-fA-F]{2}) ]] || return 1
+  red="${BASH_REMATCH[1]}" green="${BASH_REMATCH[2]}" blue="${BASH_REMATCH[3]}"
+  if [[ ! -r $theme_mark ]]; then
+    master="$share/identity/orbital-contours-reduced.svg"
+  fi
+  if (((16#$red * 299 + 16#$green * 587 + 16#$blue * 114) / 1000 < 128)); then
+    ink="#F3F2EE"
+  else
+    ink="#0B0B0D"
+  fi
+  [[ -r $master ]] || return 1
+  side=$((mark_rows * cell_h))
+  ((side > mark_cols * cell_w)) && side=$((mark_cols * cell_w))
+  mark_w=$(((side + cell_w - 1) / cell_w))
+  # Its own orange is for outside the desktop. The theme's colours stay.
+  sed "s/#FF4F00/$ink/g" "$master" |
+    rsvg-convert -w "$side" -h "$side" -b "#$red$green$blue" 2>/dev/null |
+    magick png:- -transparent "#$red$green$blue" sixel:- 2>/dev/null |
+    LC_ALL=C sed 's/-\x1b\\$/\x1b\\/' >"$1"
+  # (The background is see-through: a sixel image's colours are rounded, so it
+  # would be a slightly different shade from the window's. ImageMagick ends with one "next row" too many, "-", which the terminal
+  # fills in, a dark line under the mark: the sed takes it off.)
+  # A real sixel image starts with an escape and a P. Given anything else,
+  # fastfetch would show another system's logo instead.
+  [[ "$(head -c 2 "$1" 2>/dev/null)" == $'\eP' ]]
+}
+
+size() {
+  local logo_w=0 logo_h=0 text_w text_h
+  if ! own_picture; then
+    logo_w=$mark_cols
+    logo_h=$mark_rows
+  else
+    logo_w="$(columns <"$logo")"
+    logo_h="$(wc -l <"$logo")"
+  fi
+  # The details alone, without the logo or colours.
+  local details
+  details="$(fastfetch --logo none --pipe 2>/dev/null)"
+  text_w="$(columns <<<"$details")"
+  text_h="$(wc -l <<<"$details")"
+  local width=$((logo_w + logo_sides + text_w + 2))
+  local height=$((logo_h + logo_top))
+  ((text_h > height)) && height=$text_h
+  # One row spare at the bottom, so nothing scrolls off the top.
+  echo "$width $((height + 2))"
+}
+
+show() {
+  stty -echo -icanon min 0 time 0 2>/dev/null || true
+  printf '\e[?25l'
+  local drawn="" now mark mark_w=0
+  mark="$(mktemp)"
+  # shellcheck disable=SC2064 # the file's name, now: it's gone by the time this runs
+  trap "rm -f '$mark'; printf '\\e[?25h'; stty sane 2>/dev/null || true" EXIT
+  while true; do
+    # The window's size, and when the colours or the mark last changed: any of
+    # them redraws. Noctalia writes the mark a moment after the colours.
+    now="$(stty size 2>/dev/null || echo) $(stat -Lc %i.%y "$colours" "$theme_mark" 2>/dev/null || true)"
+    if [[ $now != "$drawn" ]]; then
+      printf '\e[2J\e[H'
+      if ! own_picture && draw_mark "$mark"; then
+        fastfetch --pipe false --logo-type raw --logo "$mark" \
+          --logo-width "$mark_w" --logo-height "$mark_rows" \
+          --logo-padding-right $((4 + mark_cols - mark_w)) 2>/dev/null || true
+      else
+        fastfetch --pipe false 2>/dev/null || true
+      fi
+      drawn="$now"
+    fi
+    # Wait up to half a second for a key; any key closes About.
+    if read -rs -t 0.5 -n 1 _ 2>/dev/null; then
+      break
+    fi
+  done
+}
+
+case "${1:-}" in
+  --font) font ;;
+  --colours) colours ;;
+  --size) size ;;
+  --show) show ;;
+  "")
+    read -r cols rows < <(size)
+    exec foot --app-id=tenrin.about --title=About \
+      --window-size-chars="${cols}x${rows}" tenrin-about --show
+    ;;
+  *)
+    echo "usage: tenrin-about [--size | --show | --font | --colours]" >&2
+    exit 2
+    ;;
+esac

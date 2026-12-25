@@ -1,0 +1,28 @@
+# Maintainer: The Tenrin Project
+# Upstream's hyprpm.toml pairs this revision with Hyprland 0.57.2.
+# Rebuild against each new Hyprland package before enabling its decoration.
+pkgname=tenrin-hyprbars
+pkgver=0.57.2
+pkgrel=3
+pkgdesc="Floating window title bars for Tenrin Linux"
+arch=('x86_64')
+url="https://github.com/hyprwm/hyprland-plugins"
+license=('BSD-3-Clause')
+depends=('tenrin-hyprland' 'cairo' 'pango' 'glibc' 'gcc-libs')
+_revision=2e03a09a92ba8b0adcd2840a69d84ffc2174b886
+source=("hyprland-plugins-$_revision.tar.gz::https://codeload.github.com/hyprwm/hyprland-plugins/tar.gz/$_revision")
+sha256sums=('360069ec11915f186c05741b90c81ed9b9c8d5dc38b77e392c8a2c1eb24ec724')
+
+build() {
+  cd "hyprland-plugins-$_revision"
+  pacman -Q tenrin-hyprland > hyprland-version
+  grep -q "^tenrin-hyprland $pkgver-" hyprland-version || return 1
+  make -C hyprbars all
+}
+
+package() {
+  cd "hyprland-plugins-$_revision"
+  install -Dm755 hyprbars/hyprbars.so "$pkgdir/usr/lib/tenrin/hyprbars.so"
+  install -Dm644 hyprland-version "$pkgdir/usr/lib/tenrin/hyprland-version"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

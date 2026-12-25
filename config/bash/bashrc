@@ -1,0 +1,18 @@
+# shellcheck shell=bash
+# ~/.bashrc: the main Bash config for Tenrin Linux.
+#
+# Written by tenrin-setup-user in place of Arch's untouched default, and never
+# rewritten. It loads Tenrin's defaults (the Starship prompt and a few
+# aliases), then your own ~/.config/bash/custom.bash. Put your changes there:
+# updates and theme switches never touch it.
+
+# Shells that only run a command, rather than talk to you, need none of this.
+[[ $- != *i* ]] && return
+
+tenrin_rc="${XDG_DATA_HOME:-$HOME/.local/share}/tenrin/defaults/bash/rc"
+tenrin_custom="${XDG_CONFIG_HOME:-$HOME/.config}/bash/custom.bash"
+# shellcheck source=/dev/null
+[[ -r "$tenrin_rc" ]] && . "$tenrin_rc"
+# shellcheck source=/dev/null
+[[ -r "$tenrin_custom" ]] && . "$tenrin_custom"
+unset tenrin_rc tenrin_custom

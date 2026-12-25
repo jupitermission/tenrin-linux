@@ -1,0 +1,6 @@
+# Points /etc/os-release, which programs read first, at Tenrin's own file.
+# Arch's /usr/lib/os-release belongs to the filesystem package, so Tenrin
+# can't replace it; systemd's etc.conf links /etc/os-release to it. This file
+# sorts before etc.conf, so its line wins, and L+ replaces the existing link.
+# Removing tenrin-desktop points the link back at Arch's file (see .install).
+L+ /etc/os-release - - - - ../usr/lib/tenrin/os-release

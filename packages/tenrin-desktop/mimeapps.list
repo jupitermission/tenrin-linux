@@ -1,0 +1,46 @@
+# Which app opens which kind of file, where more than one could.
+# Installed as /usr/share/applications/mimeapps.list, the last place looked:
+# a choice of your own, in ~/.config/mimeapps.list, always wins.
+#
+# Kinds with one sensible app (music, films, web pages, office files) aren't
+# listed. Other kinds of text follow text/plain in Files and the Tenrin menu;
+# the common ones are named because xdg-open doesn't work that out.
+
+[Default Applications]
+# Folders: Flea
+inode/directory=com.thisisgm.flea.desktop
+
+# Pictures: imv, with the rest of the folder on its arrow keys
+image/avif=imv-dir.desktop
+image/bmp=imv-dir.desktop
+image/gif=imv-dir.desktop
+image/heif=imv-dir.desktop
+image/jpeg=imv-dir.desktop
+image/jxl=imv-dir.desktop
+image/png=imv-dir.desktop
+image/qoi=imv-dir.desktop
+image/svg+xml=imv-dir.desktop
+image/tiff=imv-dir.desktop
+image/webp=imv-dir.desktop
+
+# PDFs: Document Viewer
+application/pdf=org.gnome.Papers.desktop
+
+# Markdown in Write, other text in Neovim
+text/plain=org.neovim.nvim.desktop
+text/markdown=tenrin-write.desktop
+text/css=org.neovim.nvim.desktop
+text/javascript=org.neovim.nvim.desktop
+text/rust=org.neovim.nvim.desktop
+text/x-log=org.neovim.nvim.desktop
+text/x-lua=org.neovim.nvim.desktop
+text/x-patch=org.neovim.nvim.desktop
+text/x-python=org.neovim.nvim.desktop
+text/x-qml=org.neovim.nvim.desktop
+application/json=org.neovim.nvim.desktop
+application/toml=org.neovim.nvim.desktop
+application/x-shellscript=org.neovim.nvim.desktop
+application/yaml=org.neovim.nvim.desktop
+
+# A kind of JPEG as far as the system knows, but a film
+video/x-mjpeg=mpv.desktop

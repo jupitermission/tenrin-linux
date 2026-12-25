@@ -1,0 +1,44 @@
+# Maintainer: The Tenrin Project
+#
+# ttfx: animated text effects in the terminal (a Rust port of
+# TerminalTextEffects). A toy for the terminal: Tenrin has no screensaver.
+# Written for Tenrin from ttfx's own build notes (README, "Building").
+
+pkgname=tenrin-ttfx
+_name=ttfx
+pkgver=0.5.1
+pkgrel=2
+pkgdesc="Animated text effects for the terminal (packaged for Tenrin Linux)"
+arch=('x86_64')
+url="https://github.com/omacom/ttfx"
+license=('MIT')
+depends=('gcc-libs' 'glibc')
+makedepends=('cargo')
+provides=('ttfx')
+conflicts=('ttfx')
+source=("$_name-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('3f10b987b7690aa3caa2fa4f1749d8c7904e177380eff3e000d3422da8eb0134')
+
+# Downloads happen in prepare(), so build() works offline, as Arch's Rust
+# packaging guidelines ask.
+prepare() {
+  cd "$_name-$pkgver"
+  export CARGO_HOME="$srcdir/cargo-home"
+  cargo fetch --locked --target host-tuple
+}
+
+build() {
+  cd "$_name-$pkgver"
+  export CARGO_HOME="$srcdir/cargo-home" CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+  # Tab completion for bash, written by ttfx itself.
+  target/release/ttfx --print-completion bash >ttfx.bash
+}
+
+package() {
+  cd "$_name-$pkgver"
+  install -Dm755 target/release/ttfx -t "$pkgdir/usr/bin/"
+  install -Dm644 ttfx.bash "$pkgdir/usr/share/bash-completion/completions/ttfx"
+  # ttfx's licence, and its notice crediting TerminalTextEffects.
+  install -Dm644 LICENSE NOTICE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

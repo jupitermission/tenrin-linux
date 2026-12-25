@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# NetworkManager runs this whenever a connection changes. On a new install it
+# starts the one time zone lookup (tenrin-time-zone.service) and doesn't wait.
+# "connectivity-change" covers Wi-Fi that needs a sign-in page first.
+set -euo pipefail
+
+[[ -e /var/lib/tenrin/time-zone-pending ]] || exit 0
+case ${2:-} in
+  up | connectivity-change) systemctl start --no-block tenrin-time-zone.service ;;
+esac

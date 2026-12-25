@@ -1,0 +1,25 @@
+# The packages Tenrin's repository holds, in the order they are built: each
+# may depend on those above it (tenrin-desktop on all of them but the
+# installer, which goes on the live stick only, and limine-snapper-sync on the
+# mkinitcpio hook). One name per line; lines
+# starting with # are skipped. Read by tools/build-repo.sh (the VM) and
+# tools/build-ci.sh (GitHub).
+tenrin-keyring
+tenrin-mirrorlist
+tenrin-cli
+tenrin-ttfx
+tenrin-try
+tenrin-voxtype
+tenrin-localsend
+tenrin-flea
+tenrin-limine-mkinitcpio-hook
+tenrin-limine-snapper-sync
+tenrin-radio
+tenrin-write
+tenrin-commandbar
+tenrin-aquamarine
+tenrin-hyprland
+tenrin-hyprbars
+tenrin-plymouth
+tenrin-installer
+tenrin-desktop

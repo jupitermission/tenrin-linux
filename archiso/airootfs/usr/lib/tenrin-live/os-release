@@ -1,0 +1,10 @@
+NAME="Tenrin Linux"
+PRETTY_NAME="Tenrin Linux (live)"
+ID=tenrin
+ID_LIKE=arch
+BUILD_ID=rolling
+VARIANT="Live"
+VARIANT_ID=live
+HOME_URL="https://github.com/jupitermission/tenrin-linux"
+DOCUMENTATION_URL="https://github.com/jupitermission/tenrin-linux/tree/main/docs"
+BUG_REPORT_URL="https://github.com/jupitermission/tenrin-linux/issues"

@@ -1,0 +1,16 @@
+pkgbase = tenrin-ttfx
+	pkgdesc = Animated text effects for the terminal (packaged for Tenrin Linux)
+	pkgver = 0.5.1
+	pkgrel = 2
+	url = https://github.com/omacom/ttfx
+	arch = x86_64
+	license = MIT
+	makedepends = cargo
+	depends = gcc-libs
+	depends = glibc
+	provides = ttfx
+	conflicts = ttfx
+	source = ttfx-0.5.1.tar.gz::https://github.com/omacom/ttfx/archive/refs/tags/v0.5.1.tar.gz
+	sha256sums = 3f10b987b7690aa3caa2fa4f1749d8c7904e177380eff3e000d3422da8eb0134
+
+pkgname = tenrin-ttfx

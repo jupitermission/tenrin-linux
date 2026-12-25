@@ -1,0 +1,23 @@
+[Unit]
+Description=Tenrin shutdown screen (%i)
+Documentation=https://github.com/jupitermission/tenrin-linux
+# Started with the shutdown itself, whoever asked for it, and not stopped by it.
+# The desktop is kept from ending until this has the screen (tenrin-leave-hold),
+# for five seconds at most. Nothing here may be ordered against what is stopping:
+# systemd would then stop that first.
+DefaultDependencies=no
+
+[Service]
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=4
+# Not the group systemd makes for services with an @ in their name: that one is
+# being stopped, so nothing in it can start.
+Slice=system.slice
+ExecStart=/usr/lib/tenrin/tenrin-cover leaving %i
+# If it crashes, the console's text comes back.
+ExecStopPost=/usr/lib/tenrin/tenrin-cover --release
+Restart=no
+# Its own limit is 15 seconds; this is for one that hangs.
+RuntimeMaxSec=17
+TimeoutStopSec=2

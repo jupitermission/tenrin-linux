@@ -1,0 +1,27 @@
+# Sets the time zone the first time a new install is online. Started by
+# 50-tenrin-time-zone, NetworkManager's hook, and never at start-up. Without
+# the installer's marker it does nothing, so it never runs on the USB stick or
+# on a computer whose zone is set.
+
+[Unit]
+Description=Tenrin: set the time zone, once
+Documentation=https://github.com/jupitermission/tenrin-linux
+ConditionPathExists=/var/lib/tenrin/time-zone-pending
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/tenrin/tenrin-time-zone
+TimeoutStartSec=90
+# It reads an answer from the internet as root, so it can change little itself:
+# the marker's folder only. systemd's own time service changes the zone.
+CapabilityBoundingSet=CAP_SYS_TIME
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tenrin
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

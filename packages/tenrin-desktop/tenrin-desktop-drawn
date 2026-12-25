@@ -1,0 +1,21 @@
+#!/usr/bin/bash
+# Waits until the bar and the wallpaper are on the screen, then tells the
+# start-up cover (tenrin-cover) it can open. Noctalia answers well before it has
+# drawn anything, so this asks Hyprland what is there.
+#
+# Someone can turn the bar or the wallpaper off, so one of them alone is enough
+# once it has been there for two seconds. Nothing at all: 30 seconds, then on.
+
+first=""
+for _ in $(seq 600); do
+  layers="$(hyprctl layers 2>/dev/null)"
+  [[ $layers == *"namespace: noctalia-bar"* ]] && bar=1 || bar=""
+  [[ $layers == *"namespace: noctalia-wallpaper"* ]] && wallpaper=1 || wallpaper=""
+  [[ $bar && $wallpaper ]] && break
+  if [[ $bar || $wallpaper ]]; then
+    first="${first:-$SECONDS}"
+    ((SECONDS - first > 2)) && break
+  fi
+  sleep 0.05
+done
+touch "$XDG_RUNTIME_DIR/tenrin-bar-ready" "$XDG_RUNTIME_DIR/tenrin-wallpaper-ready"

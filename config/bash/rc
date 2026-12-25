@@ -1,0 +1,57 @@
+# shellcheck shell=bash
+# Tenrin default: Bash, for interactive shells. Loaded by ~/.bashrc.
+# Change anything in ~/.config/bash/custom.bash, which is loaded after this.
+
+# Arch's own defaults, kept: colour in ls and grep, and a plain prompt for
+# when Starship isn't installed.
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+PS1='[\u@\h \W]\$ '
+
+# Starship draws the prompt using the terminal's ANSI colours, so it follows
+# every theme automatically. Hyprland's env.lua sets STARSHIP_CONFIG on the
+# desktop; this covers a text console and SSH.
+if command -v starship >/dev/null; then
+  export STARSHIP_CONFIG="${STARSHIP_CONFIG:-${XDG_DATA_HOME:-$HOME/.local/share}/tenrin/defaults/starship/starship.toml}"
+  eval "$(starship init bash)"
+fi
+
+# bat shows code in Tenrin's colours, unless you've set bat up yourself. (Its
+# themes have to be put together first: tenrin-bat.hook does that.)
+if [[ -z ${BAT_THEME-}${BAT_CACHE_PATH-} && -r /var/cache/tenrin/bat/themes.bin &&
+  ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/bat && ! -e ${XDG_CACHE_HOME:-$HOME/.cache}/bat ]]; then
+  export BAT_CACHE_PATH=/var/cache/tenrin/bat BAT_THEME=tenrin
+fi
+
+# try (scratch folders) needs a shell function to move you into the folder it
+# makes. It's set up the first time you type try, so other shells start fast.
+# Folders go in try's own default, ~/src/tries.
+if command -v try >/dev/null; then
+  try() {
+    unset -f try
+    eval "$(SHELL=/bin/bash command try init)"
+    try "$@"
+  }
+fi
+
+
+# cd that remembers. zoxide keeps a list of the folders you visit; cd works
+# exactly as it always has, and only when the folder you name isn't here does
+# it go to the best match from that list, and say where it went. With no
+# match, it says so. Undo it in custom.bash with: unset -f cd
+if command -v zoxide >/dev/null; then
+  eval "$(zoxide init bash)"
+  cd() {
+    # No folder, an option such as -P or -, or a folder that's here: plain cd.
+    if (($# == 0)) || [[ $1 == -* || -d $1 ]]; then
+      builtin cd "$@" || return
+      return 0
+    fi
+    local found
+    if ! found="$(zoxide query --exclude "$PWD" -- "$@" 2>/dev/null)"; then
+      printf 'cd: %s: not here, and not a folder you have visited\n' "$*" >&2
+      return 1
+    fi
+    builtin cd -- "$found" && printf 'cd: went to %s\n' "$PWD"
+  }
+fi

@@ -1,0 +1,11 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = tenrin-plymouth
+
+[Action]
+Description = Rebuilding start-up files for Tenrin's unlock screen...
+When = PostTransaction
+Exec = /usr/bin/limine-mkinitcpio

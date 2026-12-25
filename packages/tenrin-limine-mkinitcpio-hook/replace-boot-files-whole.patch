@@ -1,0 +1,89 @@
+diff -ru a/src/main/java/org/limine/entry/tool/processes/Utility.java b/src/main/java/org/limine/entry/tool/processes/Utility.java
+--- a/src/main/java/org/limine/entry/tool/processes/Utility.java	2026-11-15 11:50:16.000000000 +0000
++++ b/src/main/java/org/limine/entry/tool/processes/Utility.java	2026-12-12 01:28:40.133212530 +0000
+@@ -6,6 +6,7 @@
+ import org.limine.entry.tool.objects.Output;
+ 
+ import java.io.*;
++import java.nio.channels.FileChannel;
+ import java.nio.charset.StandardCharsets;
+ import java.nio.file.*;
+ import java.nio.file.attribute.PosixFilePermission;
+@@ -176,6 +177,26 @@
+         throw new IllegalStateException("Unexpected state in hash calculation.");
+     }
+ 
++    /**
++     * Replaces target with a copy of source, so that target is always either the old file
++     * or the whole new one. The copy goes to a temporary file in the same folder, is flushed
++     * to the disk, and is then renamed over target in one step. If the copy fails part way
++     * (a full boot partition, a power cut), target is left as it was and still boots.
++     */
++    private static void replaceWhole(Path source, Path target) throws IOException {
++        Path folder = target.toAbsolutePath().getParent();
++        Path partial = Files.createTempFile(folder, "." + target.getFileName() + ".", ".partial");
++        try {
++            Files.copy(source, partial, StandardCopyOption.REPLACE_EXISTING);
++            try (FileChannel written = FileChannel.open(partial, StandardOpenOption.WRITE)) {
++                written.force(true);
++            }
++            Files.move(partial, target, StandardCopyOption.ATOMIC_MOVE);
++        } finally {
++            Files.deleteIfExists(partial);
++        }
++    }
++
+     public static void copyFile(String sourceFilePath, String targetFilePath, boolean force, boolean showOutput) {
+         if (sourceFilePath == null || sourceFilePath.isBlank()) {
+             return;
+@@ -184,7 +205,7 @@
+         Path target = Path.of(targetFilePath);
+         try {
+             if (force) {
+-                Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
++                replaceWhole(source, target);
+             } else {
+                 Files.copy(source, target);
+             }
+--- a/install/arch-linux/limine-entry-tool/usr/bin/limine-install	2026-11-15 11:50:16.000000000 +0000
++++ b/install/arch-linux/limine-entry-tool/usr/bin/limine-install	2026-12-21 09:16:00.246653411 +0000
+@@ -400,6 +400,21 @@
+ 	return 0
+ }
+ 
++# Replaces a boot file with a whole new one: written beside it, flushed to the disk,
++# then renamed over it. If the copy fails part way (a full boot partition, a power
++# cut), the old file is left as it was and still boots.
++replace_whole() {
++	local source_file="$1" target_file="$2"
++	local partial="${target_file}.partial"
++	if cp -f "$source_file" "$partial" && sync "$partial" && cmp -s "$source_file" "$partial" &&
++		mv -f "$partial" "$target_file"; then
++		sync -f "$target_file"
++		return 0
++	fi
++	rm -f "$partial"
++	return 1
++}
++
+ # Function to update a specific EFI file if needed
+ update_limine_efi() {
+ 	local source_file="${BINARY_SOURCE_PATH}"
+@@ -435,7 +450,7 @@
+ 	fi
+ 
+ 	info_msg "Updating $target_file..."
+-	cp "$source_file" "$target_file" || return 1
++	replace_whole "$source_file" "$target_file" || return 1
+ 
+ 	info_msg "Creating a backup $backup_file..."
+ 	tar -cf "$backup_file" --directory="${LIMINE_DIR_PATH}" "${LIMINE_EFI_FILE}" || {
+@@ -478,7 +493,7 @@
+ 	fi
+ 
+ 	info_msg "Updating Limine fallback EFI..."
+-	cp -f "$source_file" "$target_file" || {
++	replace_whole "$source_file" "$target_file" || {
+ 		error_msg "Failed to copy fallback Limine EFI."
+ 		return 1
+ 	}

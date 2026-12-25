@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# tenrin-restore-prompt: started with the desktop. After starting from a
+# restore point in the boot menu, asks whether to keep it, because otherwise
+# the next start goes back to the system as it was. Asks once per sign-in, and
+# stays until it's answered: Noctalia times out even urgent ones otherwise.
+set -euo pipefail
+
+number=$(tenrin restore current)
+[[ -n $number ]] || exit 0
+seen="${XDG_RUNTIME_DIR:?}/tenrin-restore-prompt-$number"
+( set -o noclobber; : >"$seen" ) 2>/dev/null || exit 0
+
+if ! answer=$(notify-send --app-name=Tenrin --urgency=critical --expire-time=0 \
+  --action=default=Review --action=keep=Keep --action=later="Keep trying" \
+  "Keep this one?" "You're trying restore point $number. Keep it to use it on future starts."); then
+  rm -f -- "$seen"
+  exit 1
+fi
+case $answer in
+keep | default)
+  # Its class is one that floats in the middle (config/hypr/windowrules.lua).
+  exec foot --app-id=tenrin.menu --title="Keep restore point $number" \
+    /usr/lib/tenrin/tenrin-menu-job "Keep restore point $number" "tenrin restore keep"
+  ;;
+esac

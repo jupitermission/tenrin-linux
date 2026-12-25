@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Install Tenrin
+Comment=Put Tenrin on this computer
+Keywords=installer;setup;disk;
+Exec=/usr/lib/tenrin-live/installer.sh
+Icon=drive-harddisk
+Terminal=false
+Type=Application
+Categories=System;
+StartupWMClass=tenrin.installer

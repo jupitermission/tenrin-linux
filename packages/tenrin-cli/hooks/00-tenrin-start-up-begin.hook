@@ -1,0 +1,13 @@
+# Until the check at the end says otherwise, this change is unfinished: a power
+# cut in the middle must leave a note. Named to run before every other hook.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Noting that packages are changing...
+When = PreTransaction
+Exec = /usr/bin/tenrin start-up begin

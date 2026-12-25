@@ -1,0 +1,20 @@
+id          = "tenrin/bar-toggles"
+name        = "Tenrin Bar Toggles"
+version     = "1.0.0"
+plugin_api  = 3
+author      = "tenrin"
+license     = "MIT"
+icon        = "adjustments"
+description = "Caffeine, Do Not Disturb and Sudoless Password bar toggle widgets for Tenrin Linux."
+
+[[widget]]
+id    = "caffeine"
+entry = "caffeine.luau"
+
+[[widget]]
+id    = "dnd"
+entry = "dnd.luau"
+
+[[widget]]
+id    = "sudoless"
+entry = "sudoless.luau"

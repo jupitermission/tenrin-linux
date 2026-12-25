@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# tenrin-menu-job: runs one job in a terminal window that a notification's
+# button opened, shows its real output, and ends in plain words, never an exit
+# code. Ctrl + C just closes. tenrin-restore-prompt uses it, and so does
+# tenrin-plymouth's tenrin-leave-stopped.
+#
+#   tenrin-menu-job <name> <command>
+set -euo pipefail
+
+name="${1:?a name}"
+command="${2:?a command}"
+trap 'exit 0' INT
+
+printf '\n%s\n\n' "$name"
+if sh -c "$command"; then
+  printf '\nDone. Press any key to close.'
+else
+  printf '\n\e[31m●\e[0m Couldn'"'"'t finish: %s. The reason is above.\nPress any key to close.' "$name"
+fi
+read -rsn1 || true

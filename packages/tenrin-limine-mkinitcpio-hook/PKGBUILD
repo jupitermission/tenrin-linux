@@ -1,0 +1,76 @@
+# Maintainer: The Tenrin Project
+#
+# limine-entry-tool with its mkinitcpio add-on: after every kernel update it
+# rebuilds the initramfs and writes the kernel's entry into Limine's menu
+# (limine.conf on the boot partition). Written for Tenrin from the
+# project's README ("Requirements", "Manual installation").
+#
+# The project keeps its Arch files in three sets under install/arch-linux:
+# the tool itself, the mkinitcpio add-on and a dracut alternative. This
+# package is the first two, the add-on laid over the tool (where both have a
+# file, the add-on's is the one meant for mkinitcpio). The program is
+# compiled ahead of time by GraalVM's native-image, which isn't in Arch's
+# repositories, so the recipe downloads GraalVM 25 (as the README asks) from
+# its own releases, checked against their published checksum. Gradle fetches
+# the build plugin from Maven Central during build().
+#
+# Tenrin's one change (replace-boot-files-whole.patch): a kernel, a boot
+# image or Limine itself is written beside the old one and renamed over it,
+# rather than written over it, so a full boot partition or a power cut during
+# an update leaves the old one whole and the computer still starts.
+#
+# Installed onto a new disk by the installer, not by tenrin-desktop: it takes
+# over kernel updates.
+
+pkgname=tenrin-limine-mkinitcpio-hook
+_name=limine-entry-tool
+pkgver=1.41.0
+pkgrel=3
+_graalvm=25.0.2
+pkgdesc="Limine boot entries for every kernel, made by mkinitcpio (packaged for Tenrin Linux)"
+arch=('x86_64')
+url="https://gitlab.com/Zesko/limine-entry-tool"
+license=('GPL-3.0-only')
+depends=('bash' 'coreutils' 'efibootmgr' 'glibc' 'grep' 'limine' 'mkinitcpio'
+         'tar' 'util-linux' 'zlib')
+makedepends=('gradle')
+provides=('limine-entry-tool' 'limine-mkinitcpio-hook')
+conflicts=('limine-entry-tool' 'limine-mkinitcpio-hook' 'limine-dracut-support')
+backup=('etc/limine-entry-tool.conf')
+# native-image builds its own binary; Arch's strip and debug split break it.
+options=('!strip' '!debug')
+source=("$_name-$pkgver.tar.gz::$url/-/archive/$pkgver/$_name-$pkgver.tar.gz"
+        "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-$_graalvm/graalvm-community-jdk-${_graalvm}_linux-x64_bin.tar.gz"
+        'replace-boot-files-whole.patch')
+sha256sums=('4ac15347bfb1183dfa05f8899a47cdbd05576319477b660f03dda735d1379d6a'
+            'e0be791c8fda4d03b6b0a0cb824fef3149736170057b3a515252b44419606af0'
+            '7fb9c6d000d1e13cf1c1b1fcdb8978739f1a80f67db330b68432e84cc61088c9')
+
+prepare() {
+  cd "$_name-$pkgver"
+  patch -p1 <../replace-boot-files-whole.patch
+}
+
+build() {
+  cd "$_name-$pkgver"
+  local graalvm
+  graalvm="$(echo "$srcdir"/graalvm-community-openjdk-*)"
+  export JAVA_HOME="$graalvm" GRADLE_USER_HOME="${TENRIN_GRADLE_HOME:-$srcdir/gradle-home}"
+  # Gradle uses this GraalVM for native-image, and never downloads a JDK.
+  gradle --no-daemon \
+    -Porg.gradle.java.installations.paths="$graalvm" \
+    -Porg.gradle.java.installations.auto-download=false \
+    nativeCompile
+}
+
+package() {
+  cd "$_name-$pkgver"
+  install -Dm755 build/native/nativeCompile/limine-entry-tool -t "$pkgdir/usr/lib/limine/"
+  # The tool's files, then the mkinitcpio add-on's over them. cp -a keeps
+  # the links among the boot hooks.
+  cp -a install/arch-linux/limine-entry-tool/. "$pkgdir/"
+  cp -a install/arch-linux/limine-mkinitcpio-hook/. "$pkgdir/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+  # The archive's files are group-writable; packaged files aren't.
+  chmod -R go-w "$pkgdir"
+}

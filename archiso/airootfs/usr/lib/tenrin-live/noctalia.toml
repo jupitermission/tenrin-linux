@@ -1,0 +1,20 @@
+# The live session's Noctalia settings, copied to the live user's
+# ~/.config/noctalia/99-custom.toml. Only the stick has them.
+#
+# The live user has no password, so a locked screen could never be opened.
+# tenrin-lock refuses on the stick, so the Lock button and Super + Ctrl + L do
+# nothing.
+
+[lockscreen]
+enabled = false
+lock_before_suspend = false
+
+[idle.behavior.lock]
+enabled = false
+
+# An install can take longer than ten minutes, and its progress should show.
+[idle.behavior.screen-off]
+enabled = false
+
+[idle.behavior.lock-and-suspend]
+enabled = false

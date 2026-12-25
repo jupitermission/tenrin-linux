@@ -1,0 +1,118 @@
+Tenrin Linux includes work from other open-source projects. Each is listed
+here with its licence, as that licence asks.
+
+LazyVim (https://github.com/LazyVim/LazyVim)
+--------------------------------------------
+Used in: config/nvim/defaults.lua, Tenrin's own set-up code, which
+downloads lazy.nvim and LazyVim on Neovim's first start and uses LazyVim
+as it is. config/nvim/lazy-lock.json lists the plugin versions Tenrin has
+tested. Neither LazyVim nor its plugins are shipped in Tenrin's packages.
+LazyVim is by Folke Lemaitre, under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+Lucide (https://lucide.dev)
+---------------------------
+Used in: assets/icons/lucide/, Tenrin's interface icons,
+Lucide's own SVG files from release 1.91.0, unchanged. Lucide is by Lucide
+Icons and Contributors, under the ISC License; icons derived from Feather
+are by Cole Bemis, under the MIT License. The full licence is in
+assets/icons/lucide/LICENSE and is installed with packages that embed them.
+
+Material Symbols (https://github.com/google/material-design-icons)
+------------------------------------------------------------------
+Used in: config/noctalia/templates/lock-finger.svg, the fingerprint on the
+lock screen, with its colour taken from the theme. Material Symbols is by
+Google, under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+JetBrains Mono (https://github.com/JetBrains/JetBrainsMono)
+-----------------------------------------------------------
+Used in: the tagline in tenrin-lockup-*.svg, tenrin-name-tagline-orange.svg
+and link-preview.svg in assets/identity/, as shapes and not as a font. JetBrains Mono is by the
+JetBrains Mono Project Authors, under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org).
+
+Omarchy (https://github.com/omacom/omarchy)
+-------------------------------------------
+Used in: config/noctalia/palettes/Matte-Black.json, whose colours started from
+Omarchy's Matte Black theme, and the three pictures in assets/wallpapers/, from
+https://github.com/omacom/omarchy-themes-backgrounds, unchanged. Copyright (c)
+David Heinemeier Hansson, under the MIT License, in full in
+assets/wallpapers/LICENSE.omarchy.
+
+Flea (https://github.com/thisisgm/flea)
+---------------------------------------
+Packaged as: packages/tenrin-flea/, built from upstream release sources as
+Tenrin's default file manager and XDG desktop portal file chooser. Flea is
+by GM (thisisgm), under the MIT License, with bundled third-party notices in
+its upstream THIRD-PARTY-LICENSES.txt installed into
+/usr/share/licenses/tenrin-flea/.
+
+Wallhaven for Noctalia (https://github.com/noctalia-dev/official-plugins)
+-------------------------------------------------------------------------
+Used in: packages/tenrin-desktop/noctalia-plugins/wallhaven/, version 1.6.0
+from commit 21e572e, unchanged. It is by the Noctalia Authors, under the MIT
+License, as its plugin.toml says; upstream ships no licence file with it, so
+LICENSE beside it is Noctalia's own. It contacts wallhaven.cc only when its
+panel is opened, sending what you search for.
+
+Hyprbars (https://github.com/hyprwm/hyprland-plugins)
+-----------------------------------------------------
+Packaged as: packages/tenrin-hyprbars/, title bars for floating windows,
+built unchanged from upstream source. Copyright (c) 2023, Hypr Development,
+under the BSD 3-Clause License.
+
+Hyprland and Aquamarine (https://github.com/hyprwm/Hyprland,
+https://github.com/hyprwm/aquamarine)
+------------------------------------------------------------
+Packaged as: packages/tenrin-hyprland/ and packages/tenrin-aquamarine/, built
+from upstream release sources with patches from Omarchy, below, and one of our own.
+Both are under the BSD 3-Clause License. The recipes are based on Arch Linux's.
+
+Omarchy (https://github.com/omacom/omarchy-pkgs)
+------------------------------------------------
+Used in: the patches in packages/tenrin-hyprland/ and
+packages/tenrin-aquamarine/, unchanged, which keep the start-up picture on the
+screen until the desktop is ready. aq-splash-adopt.patch is by outfoxxed.
+Copyright (c) David Heinemeier Hansson, under the MIT License. The licence is
+LICENSE.omarchy beside them, and is installed with both packages.
+
+LocalSend (https://github.com/localsend/localsend)
+--------------------------------------------------
+Packaged as: packages/tenrin-localsend/, built from upstream release sources.
+LocalSend is by the LocalSend project, under the Apache License, Version 2.0.
+
+try (https://github.com/tobi/try)
+---------------------------------
+Packaged as: packages/tenrin-try/, upstream's release, unchanged.
+Copyright (c) 2025 Tobi Lutke, under the MIT License.
+
+ttfx (https://github.com/omacom/ttfx)
+-------------------------------------
+Packaged as: packages/tenrin-ttfx/, built from upstream release sources.
+Copyright (c) 2026 37signals / omacom-io, under the MIT License. It is a port
+of TerminalTextEffects (https://github.com/ChrisBuilds/terminaltexteffects),
+Copyright (c) 2023 ChrisBuilds, under the MIT License.
+
+Voxtype (https://voxtype.io)
+----------------------------
+Packaged as: packages/tenrin-voxtype/, the author's own signed programs,
+unchanged. Copyright (c) 2025 Peter Jackson, under the MIT License. Its
+THIRD_PARTY.md, listing what it uses in turn, is installed into
+/usr/share/doc/voxtype/.
+
+limine-entry-tool (https://gitlab.com/Zesko/limine-entry-tool)
+--------------------------------------------------------------
+Packaged as: packages/tenrin-limine-mkinitcpio-hook/, built from upstream
+release sources with one change of Tenrin's,
+replace-boot-files-whole.patch in that folder. By Zesko, under the GNU
+General Public License, version 3. The patch is under that licence too, not
+Tenrin's MIT License.
+
+limine-snapper-sync (https://gitlab.com/Zesko/limine-snapper-sync)
+------------------------------------------------------------------
+Packaged as: packages/tenrin-limine-snapper-sync/, built from upstream
+release sources. By Zesko, under the GNU General Public License, version 3.
+
+Each packaged project's full licence is installed with its package, in
+/usr/share/licenses/.

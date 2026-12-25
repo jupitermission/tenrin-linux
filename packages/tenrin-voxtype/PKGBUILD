@@ -1,0 +1,119 @@
+# Maintainer: The Tenrin Project
+#
+# Voxtype: offline push-to-talk dictation. Written for Tenrin from Voxtype's
+# install guide (docs/INSTALL.md) and README, using the author's signed
+# release: the programs as published, and from the signed source archive
+# only the files the programs expect beside them.
+#
+# Voxtype publishes one program per kind of processor. This package carries
+# the four Tenrin's computers need (baseline for processors without AVX2,
+# avx2, avx512, and vulkan for the graphics card), each with its GGUF worker,
+# in /usr/lib/voxtype. /usr/bin/voxtype is Voxtype's own launcher
+# (scripts/voxtype-wrapper.sh), which picks the right one each time it runs.
+# `voxtype setup gpu --enable` replaces the launcher with a link to the
+# Vulkan program; an update of this package puts the launcher back.
+# The on-screen display is the Quickshell one, as Tenrin's shell is
+# Quickshell. Left out: the ONNX and CUDA programs, the GTK display, the
+# meetings window and the settings panel made for another desktop.
+
+pkgname=tenrin-voxtype
+_name=voxtype
+pkgver=1.3.2
+pkgrel=2
+pkgdesc="Offline push-to-talk dictation (packaged for Tenrin Linux)"
+arch=('x86_64')
+url="https://voxtype.io"
+license=('MIT')
+depends=('alsa-lib' 'gcc-libs' 'glibc')
+optdepends=('vulkan-icd-loader: the graphics-card program (voxtype setup gpu --enable)'
+            'wtype: typing the words into the window you are using'
+            'wl-clipboard: the clipboard, when typing is not possible'
+            'libnotify: notifications'
+            'quickshell: the on-screen display')
+provides=('voxtype')
+conflicts=('voxtype' 'voxtype-bin')
+backup=('etc/voxtype/config.toml')
+# The programs are the author's own builds, used as they are.
+options=('!strip' '!debug')
+_dl="https://github.com/peteonrails/voxtype/releases/download/v$pkgver"
+source=(
+  "$_name-$pkgver.tar.gz::https://github.com/peteonrails/voxtype/archive/refs/tags/v$pkgver.tar.gz"
+  "$_name-$pkgver.tar.gz.asc::$_dl/$_name-$pkgver.tar.gz.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-baseline"
+  "$_dl/$_name-$pkgver-linux-x86_64-baseline.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx2"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx2.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx512"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx512.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-vulkan"
+  "$_dl/$_name-$pkgver-linux-x86_64-vulkan.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-baseline.gguf-worker"
+  "$_dl/$_name-$pkgver-linux-x86_64-baseline.gguf-worker.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx2.gguf-worker"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx2.gguf-worker.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx512.gguf-worker"
+  "$_dl/$_name-$pkgver-linux-x86_64-avx512.gguf-worker.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-vulkan.gguf-worker"
+  "$_dl/$_name-$pkgver-linux-x86_64-vulkan.gguf-worker.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-osd"
+  "$_dl/$_name-$pkgver-linux-x86_64-osd.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-osd-quickshell"
+  "$_dl/$_name-$pkgver-linux-x86_64-osd-quickshell.asc"
+  "$_dl/$_name-$pkgver-linux-x86_64-audio-bridge"
+  "$_dl/$_name-$pkgver-linux-x86_64-audio-bridge.asc"
+)
+sha256sums=(
+  'c98cd433872e30de57c3b48756ec1177404f07ebd7f65a4bd9116d7310240841'
+  'SKIP'
+  '082adb127afce8a0da5bfcb2b94fde0f57e1366e9c475a59d5c1f9ae83abeebf'
+  'SKIP'
+  '5f06d4236c01f43693db7b4a7e3827677d86d999b8080a1d2427688335e6702c'
+  'SKIP'
+  '3eeaff2c7c8313012dc2968c912c3d1de897a6221f7dfdea35c5cbcc6d2e5bc6'
+  'SKIP'
+  'af83626d73f98b3e23933954d0076a27e3949559f3d7e0267300f9bc2b8f883c'
+  'SKIP'
+  '4698aadde246ac0cd92e68b84518008c8e6b0d5b665de960c83e46e219e157b7'
+  'SKIP'
+  '15fcb221f0dc517b7bfa36956391b1a7b6c11dd67cc4645d53c210a167083131'
+  'SKIP'
+  '8dea683649eb9e030eeea3fd84569f347cc8c5b75278fb4e9bffd4af435bcd80'
+  'SKIP'
+  '8d9b6e0c930aeefe56c54e0ecdd3a23f5cc738751d4b67364b6dadb4da61a736'
+  'SKIP'
+  '4d6094622a207ea4e01e0da9e9cc7c90a3cf1b884045a3be94c1fa0165b4a8bc'
+  'SKIP'
+  '993bbe090ffa3717514367006e0b53222195dbe59ebbc5084407a56b449516e8'
+  'SKIP'
+  '5dce102f1134163c3587d4273f36c7d2b674cd9ff3335848c986044f52852ebd'
+  'SKIP'
+)
+# Voxtype Release Signing (keys/pgp/): the current key and the one before it.
+validpgpkeys=('9CCF7915B750CAE8B095ED1AA3FC9F33FD209279'
+              'E79F5BAF8CD51A806AA27DBB7DA2709247D75BC6')
+
+package() {
+  local lib="$pkgdir/usr/lib/voxtype" v
+  install -d "$lib"
+  for v in baseline avx2 avx512 vulkan; do
+    install -m755 "$_name-$pkgver-linux-x86_64-$v" "$lib/voxtype-$v"
+    install -m755 "$_name-$pkgver-linux-x86_64-$v.gguf-worker" "$lib/voxtype-gguf-worker-$v"
+  done
+  # The display's launcher finds the Quickshell display beside it.
+  install -m755 "$_name-$pkgver-linux-x86_64-osd" "$lib/voxtype-osd"
+  install -m755 "$_name-$pkgver-linux-x86_64-osd-quickshell" "$lib/voxtype-osd-quickshell"
+  # The Quickshell display starts the audio bridge by name, so it's on PATH.
+  install -Dm755 "$_name-$pkgver-linux-x86_64-audio-bridge" "$pkgdir/usr/bin/voxtype-audio-bridge"
+
+  cd "$_name-$pkgver"
+  install -Dm755 scripts/voxtype-wrapper.sh "$pkgdir/usr/bin/voxtype"
+  ln -s /usr/lib/voxtype/voxtype-osd "$pkgdir/usr/bin/voxtype-osd"
+  install -Dm644 config/default.toml "$pkgdir/etc/voxtype/config.toml"
+  install -Dm644 packaging/systemd/voxtype.service -t "$pkgdir/usr/lib/systemd/user/"
+  install -Dm644 packaging/completions/voxtype.bash "$pkgdir/usr/share/bash-completion/completions/voxtype"
+  # The Quickshell display's files, where its launcher looks for them.
+  install -d "$pkgdir/usr/share/voxtype/quickshell"
+  cp -r --no-preserve=mode quickshell/. "$pkgdir/usr/share/voxtype/quickshell/"
+  install -Dm644 README.md THIRD_PARTY.md -t "$pkgdir/usr/share/doc/voxtype/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

@@ -1,0 +1,18 @@
+pkgbase = tenrin-keyring
+	pkgdesc = Tenrin Linux package signing keys
+	pkgver = 20261208
+	pkgrel = 2
+	url = https://github.com/jupitermission/tenrin-linux
+	install = tenrin-keyring.install
+	arch = any
+	license = MIT
+	source = tenrin.gpg
+	source = tenrin-trusted
+	source = tenrin-revoked
+	source = LICENSE
+	sha256sums = e467c8a024af1b88befeeb425fbed9b98f42c5b2c6b78d80586435324809a1df
+	sha256sums = 1230233abf04c5817c2224c8db392bb0349dfee0ae12436cee3938d03efe0bef
+	sha256sums = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+	sha256sums = 2a0532026ead73d4a5b39d479a842e0558d812687d97797820576eec9c453e7f
+
+pkgname = tenrin-keyring

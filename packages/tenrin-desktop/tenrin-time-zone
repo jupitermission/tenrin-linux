@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Sets the computer's time zone, once, the first time it is online.
+#
+# The installer leaves a marker, because it works without a network and so
+# leaves the clock on UTC. When a connection comes up,
+# tenrin-time-zone.service runs this as root. It asks KDE's location service,
+# made for Linux installers, for the time zone. The request holds nothing
+# about the person or the computer, but the service sees the internet address
+# it came from, as any website does.
+#
+# The marker goes once a zone is set, or if somebody has chosen one already.
+# If the lookup fails, the marker stays and the next connection tries again.
+set -euo pipefail
+
+marker="${TENRIN_TIME_ZONE_MARKER:-/var/lib/tenrin/time-zone-pending}"
+service=https://geoip.kde.org/v1/calamares
+
+[[ -e $marker ]] || exit 0
+
+still_utc() { [[ $(timedatectl show --property=Timezone --value) == UTC ]]; }
+leave_alone() {
+  rm -f "$marker"
+  echo "A time zone is already chosen, so it stays."
+  exit 0
+}
+later() {
+  echo "$1 The next connection tries again."
+  exit 0
+}
+
+still_utc || leave_alone
+
+# HTTPS only, no redirects, a small answer, and a plain name for the program.
+answer="$(curl --silent --show-error --fail --proto '=https' --max-time 15 \
+  --retry 2 --retry-all-errors --max-filesize 4096 --user-agent tenrin \
+  "$service")" || later "Couldn't ask for the time zone."
+zone="$(jq --raw-output '.time_zone | strings' <<<"$answer" 2>/dev/null)" ||
+  later "The answer couldn't be read."
+
+# Only a name this computer knows is ever used.
+known="$(timedatectl list-timezones)"
+# The shape comes first: grep would take two lines as two names to look for.
+if [[ ! $zone =~ ^[A-Za-z0-9_+/-]+$ ]] || ! grep -qxF -- "$zone" <<<"$known"; then
+  later "The answer wasn't a time zone this computer knows."
+fi
+
+# Somebody may have chosen one during the lookup.
+still_utc || leave_alone
+timedatectl set-timezone "$zone"
+rm -f "$marker"
+echo "The time zone is now $zone."

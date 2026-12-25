@@ -1,0 +1,7 @@
+# How mkinitcpio builds the live system's initramfs: one image, with the live
+# settings. (In place before the kernel is installed, so it's used instead of
+# the usual default-and-fallback pair.)
+PRESETS=('live')
+ALL_kver='/boot/vmlinuz-linux'
+live_config='/usr/lib/tenrin-live/mkinitcpio.conf'
+live_image='/boot/initramfs-linux.img'

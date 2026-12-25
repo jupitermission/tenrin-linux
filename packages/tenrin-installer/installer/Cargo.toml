@@ -1,0 +1,34 @@
+[package]
+name = "tenrin-installer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+publish = false
+
+[dependencies]
+anyhow = "1"
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+
+# Lets the VM test look in, and force a failure, part-way through the disk step.
+# The program built with it is only the preview: it has no install in it. Never
+# turn this on in a package build.
+[features]
+rehearsal-hooks = []
+
+[[bin]]
+name = "tenrin-installer"
+path = "src/main.rs"
+# The library has the same name, and the notes are all there.
+doc = false
+
+[[test]]
+name = "preview"
+required-features = ["rehearsal-hooks"]
+
+[[test]]
+name = "rehearsal"
+required-features = ["rehearsal-hooks"]

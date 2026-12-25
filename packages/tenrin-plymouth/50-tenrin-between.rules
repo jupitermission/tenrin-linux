@@ -1,0 +1,13 @@
+// Whoever is at the computer may have Tenrin's name shown while they sign out,
+// and the sign-in screen while they sign in. It only draws: nothing can be
+// passed to it, and no other service is included.
+polkit.addRule(function (action, subject) {
+  if (action.id != "org.freedesktop.systemd1.manage-units" || action.lookup("verb") != "start")
+    return polkit.Result.NOT_HANDLED;
+  var unit = action.lookup("unit");
+  if (unit == "tenrin-between@signout.service" && subject.local && subject.active)
+    return polkit.Result.YES;
+  if (unit == "tenrin-between@signin.service" && subject.user == "greeter")
+    return polkit.Result.YES;
+  return polkit.Result.NOT_HANDLED;
+});

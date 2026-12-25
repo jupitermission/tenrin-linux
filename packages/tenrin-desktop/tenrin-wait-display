@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Waits for the graphics card's own driver before the desktop starts. The
+# computer starts on a simple stand-in driver, which is taken away when the real
+# one arrives; a desktop already drawing on it would lose its screen.
+# At most 5 seconds, then the desktop starts on whatever there is.
+set -euo pipefail
+
+# Asked to stay on the simple driver: there is nothing to wait for.
+if [[ " $(< /proc/cmdline) " == *" nomodeset "* ]]; then exit 0; fi
+
+for ((try = 0; try < 50; try++)); do
+  for card in /sys/class/drm/card*; do
+    [[ ${card##*/} =~ ^card[0-9]+$ && -e $card/device/driver ]] || continue
+    driver="$(readlink -f "$card/device/driver")"
+    case ${driver##*/} in
+      simple-framebuffer | efi-framebuffer | vesa-framebuffer | *simpledrm* | *efidrm* | *vesadrm*) ;;
+      *) exit 0 ;;
+    esac
+  done
+  sleep 0.1
+done
+echo "tenrin-wait-display: no driver but the simple one after 5 seconds; carrying on" >&2

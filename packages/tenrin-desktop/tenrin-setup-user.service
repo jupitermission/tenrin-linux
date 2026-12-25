@@ -1,0 +1,21 @@
+# Runs tenrin-setup-user each time a user's session manager starts (at login),
+# before the desktop starts, so a new user gets Tenrin's configs at their very
+# first login, and anything Tenrin ships that has gone missing comes back:
+# delete ~/.config/tenrin/branding/about.txt and the logo in About returns at
+# the next login, instead of the logo fastfetch would detect (Arch's). It only
+# ever adds what is missing, so it never changes a file that's there.
+# Switched on for every user by the link the package puts in
+# /usr/lib/systemd/user/default.target.wants/ (as gnupg and dbus do for theirs).
+
+[Unit]
+Description=Tenrin: set up this user's configs (adds only what is missing)
+Documentation=https://github.com/jupitermission/tenrin-linux
+# Not for system accounts (root, services): only people.
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tenrin-setup-user
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,59 @@
+# Maintainer: The Tenrin Project
+#
+# limine-snapper-sync: lists snapper's snapshots in Limine's boot menu, so
+# every restore point can be started from the menu, and restores one from
+# there. Written for Tenrin from the project's README ("Requirements",
+# "Manual installation").
+#
+# Built like limine-entry-tool (tenrin-limine-mkinitcpio-hook): GraalVM 25's
+# native-image, downloaded from GraalVM's releases against their published
+# checksum, with Gradle fetching its plugin and libraries from Maven Central
+# during build(). Gettext's msgfmt turns the translations into catalogues
+# inside install/arch-linux as part of the build.
+#
+# Installed onto a new disk by the installer, with the mkinitcpio hook it
+# relies on for the boot entries.
+
+pkgname=tenrin-limine-snapper-sync
+_name=limine-snapper-sync
+pkgver=1.33.1
+pkgrel=3
+_graalvm=25.0.2
+pkgdesc="Snapper snapshots in Limine's boot menu (packaged for Tenrin Linux)"
+arch=('x86_64')
+url="https://gitlab.com/Zesko/limine-snapper-sync"
+license=('GPL-3.0-only')
+# hicolor-icon-theme owns the icon folders its icon goes in.
+depends=('bash' 'btrfs-progs' 'coreutils' 'glibc' 'hicolor-icon-theme' 'limine' 'snapper'
+         'tenrin-limine-mkinitcpio-hook' 'util-linux' 'zlib')
+makedepends=('gettext' 'gradle')
+optdepends=('libnotify: notifications on the desktop')
+provides=('limine-snapper-sync')
+conflicts=('limine-snapper-sync')
+backup=('etc/limine-snapper-sync.conf')
+options=('!strip' '!debug')
+source=("$_name-$pkgver.tar.gz::$url/-/archive/$pkgver/$_name-$pkgver.tar.gz"
+        "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-$_graalvm/graalvm-community-jdk-${_graalvm}_linux-x64_bin.tar.gz")
+sha256sums=('b47bd94c40f74789780790e0c3a88bd2dbb5529322b6548f4a79a5abeefd07dc'
+            'e0be791c8fda4d03b6b0a0cb824fef3149736170057b3a515252b44419606af0')
+
+build() {
+  cd "$_name-$pkgver"
+  local graalvm
+  graalvm="$(echo "$srcdir"/graalvm-community-openjdk-*)"
+  export JAVA_HOME="$graalvm" GRADLE_USER_HOME="${TENRIN_GRADLE_HOME:-$srcdir/gradle-home}"
+  gradle --no-daemon \
+    -Porg.gradle.java.installations.paths="$graalvm" \
+    -Porg.gradle.java.installations.auto-download=false \
+    nativeCompile
+}
+
+package() {
+  cd "$_name-$pkgver"
+  install -Dm755 build/native/nativeCompile/limine-snapper-sync -t "$pkgdir/usr/lib/limine/"
+  # Commands, the snapper plugin, services, autostart notices, the restore
+  # app's launcher entry and icon, pacman's hook and the translations.
+  cp -a install/arch-linux/. "$pkgdir/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+  chmod -R go-w "$pkgdir"
+}

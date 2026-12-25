@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Restart or Shut down was chosen while this computer may not start again
+# (`tenrin start-up`). Says why, and offers to repair it or go on all the same.
+# tenrin-cover runs it.
+#
+#   tenrin-leave-stopped poweroff | reboot | firmware
+set -euo pipefail
+
+how="${1:?poweroff, reboot or firmware}"
+reason="$(head -n 1 /var/lib/tenrin/start-up-problem 2>/dev/null || true)"
+
+title="Restart stopped"
+anyway="Restart anyway"
+if [[ $how == poweroff ]]; then
+  title="Shut down stopped"
+  anyway="Shut down anyway"
+fi
+
+answer="$(notify-send --app-name=Tenrin --urgency=critical --expire-time=0 \
+  --action=repair=Repair --action=anyway="$anyway" \
+  "$title" "This computer may not start again. $reason")" || answer=repair # no notifications: open the window
+
+case $answer in
+repair) exec foot --title="Repair start-up" /usr/lib/tenrin/tenrin-menu-job "Repair start-up" "tenrin start-up repair" ;;
+anyway)
+  # Asks the windows to close first.
+  if command -v tenrin-leave >/dev/null; then exec tenrin-leave "$how" anyway; fi
+  exec /usr/lib/tenrin/tenrin-cover leave "$how" anyway
+  ;;
+esac

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# tenrin-sudoless-apply: privileged helper run via pkexec by tenrin-sudoless.
+# Writes or removes /etc/sudoers.d/90-tenrin-sudoless (validated with visudo)
+# and updates /var/lib/tenrin/sudoless so the bar widget can read state without
+# needing root permissions on /etc/sudoers.d.
+set -euo pipefail
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  echo "tenrin-sudoless-apply: must be run as root" >&2
+  exit 1
+fi
+
+mode="${1:-}"
+user="${2:-}"
+sudoers_file="/etc/sudoers.d/90-tenrin-sudoless"
+state_file="/var/lib/tenrin/sudoless"
+
+if [[ "$mode" != "on" && "$mode" != "off" ]]; then
+  echo "usage: tenrin-sudoless-apply <on|off> <username>" >&2
+  exit 2
+fi
+
+if [[ ! "$user" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
+  echo "tenrin-sudoless-apply: invalid username" >&2
+  exit 2
+fi
+
+uid="$(id -u "$user" 2>/dev/null || true)"
+if [[ -z "$uid" ]]; then
+  echo "tenrin-sudoless-apply: unknown user: $user" >&2
+  exit 1
+fi
+
+# When invoked via pkexec, only allow toggling for the calling user.
+if [[ -n "${PKEXEC_UID:-}" && "$PKEXEC_UID" != "$uid" ]]; then
+  echo "tenrin-sudoless-apply: caller UID mismatch" >&2
+  exit 1
+fi
+
+groups=" $(id -nG "$user") "
+if [[ "$groups" != *" wheel "* ]]; then
+  echo "tenrin-sudoless-apply: $user is not in the wheel group" >&2
+  exit 1
+fi
+
+if [[ "$mode" == "on" ]]; then
+  tmp="$(mktemp)"
+  trap 'rm -f "$tmp"' EXIT
+  printf '# Managed by tenrin-sudoless\n%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$user" >"$tmp"
+  chmod 0440 "$tmp"
+  visudo -cf "$tmp" >/dev/null
+  install -D -m 0440 -o root -g root "$tmp" "$sudoers_file"
+  install -d -m 0755 /var/lib/tenrin
+  printf '%s\n' "$user" >"$state_file"
+  chmod 0644 "$state_file"
+else
+  rm -f "$sudoers_file" "$state_file"
+fi

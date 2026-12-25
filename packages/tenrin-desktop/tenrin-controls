@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# tenrin-controls: Wi-Fi, Bluetooth and sound, for the controls on the bar.
+#
+#   tenrin-controls wifi [scan]             the networks, as one line of JSON
+#   tenrin-controls wifi-join <name> [file] join one; the file holds its password,
+#                                           and is deleted as soon as it's read
+#   tenrin-controls wifi-leave | wifi-forget <name>
+#   tenrin-controls bluetooth               the devices, as one line of JSON
+#   tenrin-controls bluetooth-join | bluetooth-leave | bluetooth-forget <address>
+#   tenrin-controls sound                   outputs, inputs and apps, likewise
+#
+# What changes something ends by printing "ok", or "error" and why.
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+fail() {
+  echo "error $1"
+  exit 1
+}
+
+# The saved Wi-Fi networks: "<uuid> <name>" a line. Not this computer's own
+# hotspot, which is saved the same way.
+saved() {
+  local uuid
+  nmcli -t -f UUID,TYPE connection show | sed -n 's/:802-11-wireless$//p' | while IFS= read -r uuid; do
+    [[ $(nmcli -g 802-11-wireless.mode connection show uuid "$uuid") != ap ]] || continue
+    printf '%s %s\n' "$uuid" "$(nmcli -g 802-11-wireless.ssid connection show uuid "$uuid")"
+  done
+}
+
+# The Wi-Fi cards sharing this computer's own hotspot, one a line: the hotspot
+# isn't a network it has joined.
+sharing() {
+  local uuid type card
+  nmcli -t -f UUID,TYPE,DEVICE connection show --active | while IFS=: read -r uuid type card; do
+    [[ $type == 802-11-wireless && $(nmcli -g 802-11-wireless.mode connection show uuid "$uuid") == ap ]] || continue
+    printf '%s\n' "$card"
+  done
+}
+
+# joining [connected]: the first card that isn't, for joining and leaving.
+joining() {
+  nmcli -t -f DEVICE,TYPE,STATE device | sed -n "s/:wifi:${1:-}.*\$//p" | grep -vxF -e "$(sharing)" | head -1
+}
+
+wifi() {
+  local rescan=no
+  [[ ${1:-} != scan ]] || rescan=yes
+  jq -cn --arg radio "$(nmcli radio wifi)" --arg device "$(nmcli -t -f TYPE device | grep -cx wifi)" \
+    --arg saved "$(saved | cut -d' ' -f2-)" \
+    --arg sharing "$(sharing)" \
+    --arg seen "$(nmcli -t -f IN-USE,SIGNAL,SECURITY,DEVICE,SSID device wifi list --rescan "$rescan" 2>/dev/null)" '
+    ($saved | split("\n")) as $known | ($sharing | split("\n")) as $ours |
+    {on: ($radio == "enabled"), there: ($device != "0"), networks: (
+      [$seen | split("\n")[] |
+        capture("^(?<use>[* ]):(?<signal>[0-9]*):(?<security>(\\\\.|[^:\\\\])*):(?<card>(\\\\.|[^:\\\\])*):(?<name>.*)$") |
+        select(.card as $c | $ours | index($c) == null) |
+        .name |= gsub("\\\\(?<c>.)"; .c) |
+        select(.name != "") |
+        {name, signal: (.signal | tonumber? // 0), used: (.use == "*"),
+         locked: (.security != "" and .security != "--"),
+         work: (.security | contains("802.1X"))}] |
+      # One row a name, however many boxes send it out.
+      group_by(.name) | map((max_by(.signal)) + {used: any(.used)}) |
+      map(. + {saved: (.name as $n | $known | index($n) != null)}) |
+      sort_by([(.used | not), (.saved | not), -.signal]) | .[:10])}'
+}
+
+wifi_join() {
+  local name="$1" file="${2:-}" password="" said uuid card with=() before
+  before="$(saved)"
+  card="$(joining)"
+  [[ -z $card ]] || with=(ifname "$card")
+  if [[ -n $file ]]; then
+    IFS= read -r password <"$file" || true
+    rm -f "$file"
+    # Fed in, never on the command line, where other programs could read it. A
+    # wrong one is asked for again: without an answer here, the desktop's own
+    # password box would open over the page, so the same one is given each time.
+    said="$(printf '%s\n' "$password"{,,,,,} | nmcli --ask --wait 30 device wifi connect "$name" "${with[@]}" 2>&1)"
+  elif uuid="$(saved | awk -v n="$name" '{ u = $1; sub(/^[^ ]+ /, ""); if ($0 == n) { print u; exit } }')" && [[ -n $uuid ]]; then
+    said="$(nmcli --wait 30 connection up uuid "$uuid" 2>&1 </dev/null)"
+  else
+    said="$(nmcli --wait 30 device wifi connect "$name" "${with[@]}" 2>&1 </dev/null)"
+  fi && {
+    echo ok
+    return
+  }
+  # Stop trying, and don't leave a network saved with a password that's wrong.
+  while read -r uuid card; do
+    [[ $card == "$name" ]] || continue
+    if grep -q "^$uuid " <<<"$before"; then
+      nmcli connection down uuid "$uuid" >/dev/null 2>&1
+    else
+      nmcli connection delete uuid "$uuid" >/dev/null 2>&1
+    fi
+  done < <(saved)
+  case "$said" in
+    *[Ss]ecrets* | *password* | *psk*) fail "password" ;;
+    *"No network with SSID"*) fail "It's out of reach now." ;;
+    *[Tt]imeout*) fail "It took too long to answer." ;;
+    *) fail "It didn't connect. Try again, or move closer." ;;
+  esac
+}
+
+bluetooth() {
+  jq -cn --arg show "$(timeout 3 bluetoothctl show 2>/dev/null)" \
+    --arg all "$(timeout 3 bluetoothctl devices 2>/dev/null)" \
+    --arg paired "$(timeout 3 bluetoothctl devices Paired 2>/dev/null)" \
+    --arg used "$(timeout 3 bluetoothctl devices Connected 2>/dev/null)" '
+    def addresses: [split("\n")[] | capture("^Device (?<a>\\S+)") | .a];
+    ($paired | addresses) as $p | ($used | addresses) as $u |
+    {there: ($show | contains("Controller")), on: ($show | contains("Powered: yes")), devices: (
+      [$all | split("\n")[] | capture("^Device (?<address>[0-9A-F:]{17}) (?<name>.+)$") |
+        .address as $a | . + {paired: ($p | index($a) != null), used: ($u | index($a) != null)} |
+        # One that only gives its address has no name to show yet.
+        select(.paired or (.name | test("^([0-9A-F]{2}-){5}[0-9A-F]{2}$") | not))] |
+      sort_by([(.used | not), (.paired | not), (.name | ascii_downcase)]) | .[:12])}'
+}
+
+is() { [[ "$(timeout 5 bluetoothctl info "$1" 2>/dev/null)" == *"$2: yes"* ]]; }
+
+bluetooth_join() {
+  local said
+  if ! is "$1" Paired; then
+    said="$(timeout 40 bluetoothctl pair "$1" 2>&1 </dev/null)" || true
+    is "$1" Paired ||
+      fail "It didn't pair. Make sure it's in pairing mode and close by."
+    # So it can come back by itself next time.
+    timeout 5 bluetoothctl trust "$1" >/dev/null 2>&1
+  fi
+  timeout 20 bluetoothctl connect "$1" >/dev/null 2>&1 </dev/null
+  is "$1" Connected ||
+    fail "It didn't connect. Make sure it's switched on and close by."
+  echo ok
+}
+
+sound() {
+  jq -cn --argjson info "$(pactl -f json info)" --argjson sinks "$(pactl -f json list sinks)" \
+    --argjson sources "$(pactl -f json list sources)" --argjson apps "$(pactl -f json list sink-inputs)" '
+    def level: [.volume[]?.value_percent | rtrimstr("%") | tonumber] | max // 0;
+    def ends($now): map({name, words: .description, level: level, off: .mute, used: (.name == $now)});
+    {outputs: ($sinks | ends($info.default_sink_name)),
+     inputs: ($sources | map(select(.name | endswith(".monitor") | not)) | ends($info.default_source_name)),
+     apps: ($apps | map({name: (.index | tostring), level: level, off: .mute,
+       words: (.properties["application.name"] // .properties["media.name"] // "An app")}))}'
+}
+
+address() { [[ ${1:-} =~ ^([0-9A-F]{2}:){5}[0-9A-F]{2}$ ]] || fail "That isn't a Bluetooth device."; }
+named() { [[ -n ${1:-} ]] || fail "Which network?"; }
+done_or() { if "${@:2}" >/dev/null 2>&1; then echo ok; else fail "$1"; fi; }
+
+case "${1:-}" in
+  wifi) wifi "${2:-}" ;;
+  wifi-join) named "${2:-}"; wifi_join "$2" "${3:-}" ;;
+  wifi-leave)
+    done_or "It didn't disconnect." nmcli device disconnect "$(joining connected)"
+    ;;
+  wifi-forget)
+    named "${2:-}"
+    while read -r uuid name; do
+      [[ $name != "$2" ]] || nmcli connection delete uuid "$uuid" >/dev/null 2>&1 || fail "It wasn't forgotten."
+    done < <(saved)
+    echo ok
+    ;;
+  bluetooth) bluetooth ;;
+  bluetooth-join) address "${2:-}"; bluetooth_join "$2" ;;
+  bluetooth-leave) address "${2:-}"; done_or "It didn't disconnect." timeout 10 bluetoothctl disconnect "$2" ;;
+  bluetooth-forget) address "${2:-}"; done_or "It wasn't forgotten." timeout 10 bluetoothctl remove "$2" ;;
+  sound) sound ;;
+  *)
+    sed -n '3,13s/^# \{0,1\}//p' "$0" >&2
+    exit 2
+    ;;
+esac

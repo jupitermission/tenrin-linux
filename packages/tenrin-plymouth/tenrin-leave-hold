@@ -1,0 +1,14 @@
+#!/usr/bin/bash
+# Keeps the desktop from ending, while shutting down, until the shutdown screen
+# has taken the screen over (tenrin-leave@.service). A desktop that ends first
+# turns the display off, which shows as a black blink.
+#
+# Returns at once if no shutdown screen is on its way. systemd stops waiting for
+# this after five seconds (tenrin-leave-hold.service). The order is Omarchy's.
+set -uo pipefail
+
+for _ in {1..200}; do
+  said="$(systemctl show -p ActiveState -p Job tenrin-leave@poweroff.service tenrin-leave@reboot.service 2>/dev/null)"
+  [[ $said == *ActiveState=activating* || $said =~ Job=[1-9] ]] || exit 0
+  sleep 0.02
+done

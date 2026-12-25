@@ -1,0 +1,21 @@
+# pacman runs these around installing, upgrading and removing tenrin-desktop.
+
+# The sign-in screens before this one: Phase 1's, whose program is gone, and
+# Noctalia's. And the first desktop, before it kept the start-up picture,
+# and before greetd left changing consoles to Tenrin. Only a file Tenrin wrote for one of them is written again.
+post_upgrade() {
+  if grep -qs '^# Tenrin: greetd' /etc/greetd/config.toml &&
+    { grep -qsE '"(tenrin-signin|/usr/bin/noctalia-greeter-session|systemd-cat --identifier=tenrin-desktop start-hyprland)"' /etc/greetd/config.toml ||
+      ! grep -qs '^switch = false' /etc/greetd/config.toml; }; then
+    /usr/bin/tenrin-signin-config || true
+  fi
+}
+
+post_remove() {
+  rm -rf /var/cache/tenrin/bat
+  # The tmpfiles rule that pointed /etc/os-release at Tenrin's file is gone
+  # with the package, so point the link back at Arch's own file.
+  if [[ "$(readlink /etc/os-release 2>/dev/null)" == ../usr/lib/tenrin/os-release ]]; then
+    ln -sfn ../usr/lib/os-release /etc/os-release
+  fi
+}

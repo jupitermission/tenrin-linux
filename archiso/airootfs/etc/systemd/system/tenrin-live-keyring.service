@@ -1,0 +1,15 @@
+# pacman's keyring, made fresh at every start: the ISO carries none, so no
+# two sticks share a private key. Then it trusts Arch's and Tenrin's keys
+# (pacman-key --populate reads every keyring package installed).
+[Unit]
+Description=Set up pacman's keys for the live system
+Before=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate
+
+[Install]
+WantedBy=multi-user.target

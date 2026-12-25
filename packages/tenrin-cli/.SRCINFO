@@ -1,0 +1,24 @@
+pkgbase = tenrin-cli
+	pkgdesc = The tenrin command for Tenrin Linux, an Arch-based distribution
+	pkgver = 0.15.0
+	pkgrel = 13
+	url = https://github.com/jupitermission/tenrin-linux
+	arch = x86_64
+	license = MIT
+	makedepends = cargo
+	depends = libgcc
+	depends = glibc
+	optdepends = snapper: restore points before updates
+	optdepends = cryptsetup: disk encryption recovery key management
+	optdepends = tenrin-limine-snapper-sync: keeping a booted restore point
+	optdepends = mkinitcpio: checking the start-up files after an update
+	optdepends = hyprland: workspace layout and keybind inspection
+	optdepends = glib2: text scaling for GTK apps (gsettings)
+	optdepends = noctalia: desktop shell, themes and wallpapers
+	optdepends = tenrin-flea: file manager and file chooser
+	optdepends = curl: checking AI agent usage meters
+	optdepends = foot: opening AI agents from the top bar
+	source = tenrin-cli-0.15.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = tenrin-cli

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Command Bar
+Comment=Launch apps, search files, calculate, convert and run commands
+Exec=tenrin-commandbar toggle
+Terminal=false
+NoDisplay=true
+StartupWMClass=tenrin-commandbar
+Categories=Utility;

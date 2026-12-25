@@ -1,0 +1,30 @@
+# archiso build output
+/out/
+/work/
+# package build artefacts (and the source tarballs make-source.sh makes)
+packages/*/src/
+packages/*/pkg/
+packages/*/*.pkg.tar.*
+packages/*/*.log
+# Rust
+packages/tenrin-cli/cli/target/
+# editors
+*.swp
+.DS_Store
+packages/*/*.tar.gz
+packages/tenrin-plymouth/tenrin-unlock
+packages/tenrin-plymouth/tenrin-cover
+packages/tenrin-plymouth/test-unlock
+packages/tenrin-plymouth/tenrin-signin-screen
+packages/tenrin-plymouth/test-signin
+packages/tenrin-plymouth/made/
+packages/tenrin-plymouth/assets/
+# signing keys: only public keys belong here (tenrin-keyring/tenrin.gpg and
+# upstream keys in keys/pgp/); a private key or revocation file never does
+*private-key*
+*secret*key*
+*.key
+*.rev
+*.sec
+*.p12
+packages/*/*.zip

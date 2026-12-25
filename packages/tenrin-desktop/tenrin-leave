@@ -1,0 +1,55 @@
+#!/usr/bin/bash
+# tenrin-leave: what every button for signing out, restarting and shutting down
+# runs. Asks each window to close, then fades the desktop out and goes. A window
+# that stays, to ask about unsaved work say, stops it. Choosing the same again
+# within a minute goes ahead anyway.
+#
+#   tenrin-leave signout | reboot | poweroff | firmware [anyway]
+#
+# anyway: it was already asked whether to restart with a start-up problem.
+set -uo pipefail
+
+how="${1:-}"
+case $how in
+  signout) not="You haven't been signed out"; again="Sign out" ;;
+  reboot | firmware) not="The computer hasn't restarted"; again="Restart" ;;
+  poweroff) not="The computer hasn't shut down"; again="Shut down" ;;
+  *) echo "usage: tenrin-leave signout | reboot | poweroff | firmware [anyway]" >&2; exit 2 ;;
+esac
+cover=/usr/lib/tenrin/tenrin-cover
+
+# One at a time: a second press while windows are closing is not "go ahead".
+exec 9>"${XDG_RUNTIME_DIR:?}/tenrin-leave.lock"
+flock -n 9 || exit 0
+
+# It may not start again: ask about that while the windows are still open.
+if [[ $how != signout && ${2:-} != anyway && -e /var/lib/tenrin/start-up-problem ]]; then
+  exec "$cover" leave "$how"
+fi
+
+asked="${XDG_RUNTIME_DIR:?}/tenrin-leave-asked-$how"
+windows() { hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.mapped) | .address'; }
+
+if [[ -z $(find "$asked" -mmin -1 2>/dev/null) ]]; then
+  while read -r window; do
+    [[ -z $window ]] || hyprctl dispatch "hl.dsp.window.close({ window = 'address:$window' })" >/dev/null
+  done < <(windows)
+  # Only as long as they need, and three seconds at most.
+  for _ in {1..60}; do
+    [[ -n $(windows) ]] || break
+    sleep 0.05
+  done
+  if [[ -n $(windows) ]]; then
+    touch "$asked"
+    open="$(hyprctl clients -j | jq -r '[.[] | select(.mapped) | .class] | unique | join(", ")')"
+    notify-send --app-name=Tenrin "Still open: $open" "$not, in case there is work to save. $again again to go ahead anyway."
+    exit 1
+  fi
+fi
+rm -f "$asked"
+
+if [[ $how == signout ]]; then
+  "$cover" leave signout || hyprctl dispatch 'hl.dsp.exit()'
+else
+  exec "$cover" leave "$how" ${2:+"$2"}
+fi

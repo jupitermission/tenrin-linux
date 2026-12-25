@@ -1,0 +1,7 @@
+# The live user may do anything as root, without a password: nobody has one
+# here. Not a short list of commands, because mending a computer from the
+# stick means unlocking disks, mounting them and working inside them, and any
+# one of those is enough to become root anyway. Whoever is at the keyboard
+# chose to start this stick, and nothing it does to itself is kept.
+# Only the stick has this file, and only for the user "live".
+live ALL=(root) NOPASSWD: ALL

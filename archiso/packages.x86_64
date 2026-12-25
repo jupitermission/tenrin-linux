@@ -1,0 +1,62 @@
+# Every package in the Tenrin live system, one per line (mkarchiso reads it).
+
+# The base system, the kernel and its firmware
+base
+linux
+linux-firmware
+# The start-up: mkinitcpio builds the initramfs; mkinitcpio-archiso adds the
+# part that finds the stick and starts the system image from it (both needed).
+mkinitcpio
+mkinitcpio-archiso
+# Processor fixes, loaded first by the initramfs (its microcode hook)
+intel-ucode
+amd-ucode
+
+# The desktop, as on an installed Tenrin
+tenrin-desktop
+# Where several packages could meet a need, pacman would take the first in the
+# alphabet. These are the ones an installed Tenrin has (the installer's
+# packages.txt names them too).
+gnome-keyring
+iptables
+mesa
+pipewire-jack
+wireplumber
+
+# The installer. Only the stick has it, never the system it installs.
+tenrin-installer
+
+# Installing Tenrin onto a disk, or mending one that won't start: partitions,
+# encryption, Btrfs, restore points, Limine, and pacstrap/arch-chroot
+arch-install-scripts
+btrfs-progs
+cryptsetup
+dosfstools
+gptfdisk
+snapper
+limine
+efibootmgr
+sudo
+# The firewall the installed system has
+nftables
+
+# Tenrin's own: its key and server list (so the live system trusts Tenrin's
+# repository) and the tenrin command. Not the Limine snapshot tools: their
+# hook takes over building the initramfs and needs an EFI partition, which
+# the live system hasn't got, so the stick would have no initramfs. The
+# installer puts them on the new disk (decisions, 2026-12-09).
+tenrin-keyring
+tenrin-mirrorlist
+tenrin-cli
+
+# Getting online, the same way as the desktop (nmtui for Wi-Fi)
+networkmanager
+
+# A few tools for looking around and rescue
+nano
+neovim
+less
+man-db
+man-pages
+rsync
+smartmontools

@@ -1,0 +1,54 @@
+# Maintainer: The Tenrin Project
+#
+# Builds from a tarball of the committed source, made by ./make-source.sh
+# (run it first), so the package always matches the commit it was built from.
+# For the live USB stick only: never a dependency of tenrin-desktop, so it is
+# never on an installed computer.
+
+pkgname=tenrin-installer
+pkgver=0.1.0
+pkgrel=18
+pkgdesc="The installer on the live stick of Tenrin Linux, an Arch-based distribution"
+arch=('x86_64')
+url="https://github.com/jupitermission/tenrin-linux"
+license=('MIT')
+# Every program it starts: lsblk, sfdisk, blkid, mount and unshare (util-linux),
+# udevadm, systemd-detect-virt and systemctl (systemd), loadkeys (kbd), chroot
+# and sync (coreutils).
+depends=('libgcc' 'glibc' 'btrfs-progs' 'coreutils' 'cryptsetup' 'dosfstools'
+  'kbd' 'pacman' 'sudo' 'systemd' 'util-linux')
+makedepends=('cargo')
+optdepends=('hyprland: the keyboard layout in the live desktop')
+source=("${pkgname}-${pkgver}.tar.gz")
+# Made locally from a commit, not downloaded, so there is no fixed checksum.
+sha256sums=('SKIP')
+
+_crate="${pkgname}-${pkgver}/packages/tenrin-installer/installer"
+
+prepare() {
+  cd "$srcdir/$_crate"
+  export RUSTUP_TOOLCHAIN=stable
+  # Fetch crates now so build() and check() can run offline in a clean chroot.
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+# Never with the rehearsal-hooks feature: that build is only the preview.
+build() {
+  cd "$srcdir/$_crate"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$srcdir/$_crate"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo test --frozen
+}
+
+package() {
+  cd "$srcdir/$_crate"
+  install -Dm0755 -t "$pkgdir/usr/bin/" target/release/tenrin-installer
+  ln -s tenrin-installer "$pkgdir/usr/bin/tenrin-reset-password"
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$srcdir/${pkgname}-${pkgver}/LICENSE"
+}

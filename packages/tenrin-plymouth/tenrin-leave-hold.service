@@ -1,0 +1,13 @@
+# Does nothing until the computer shuts down. It then stops first, because what
+# starts first stops last: greetd, sessions and what runs in them are all
+# "Before" it (tenrin-leave-order.conf).
+[Unit]
+Description=Keep the desktop until Tenrin's shutdown screen is up
+Documentation=https://github.com/jupitermission/tenrin-linux
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/lib/tenrin/tenrin-leave-hold
+TimeoutStopSec=5

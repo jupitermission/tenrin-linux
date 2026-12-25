@@ -1,0 +1,33 @@
+# Tenrin default: Starship prompt.
+# Colours use the terminal's ANSI names rather than fixed hex values, so prompts
+# already on screen follow every theme automatically.
+# To use your own prompt, set STARSHIP_CONFIG in ~/.config/hypr/custom.lua and
+# ~/.config/bash/custom.bash.
+
+"$schema" = "https://starship.rs/config-schema.json"
+add_newline = true
+format = "$directory$git_branch$git_status$cmd_duration$line_break$status$character"
+
+[character]
+success_symbol = "[❯](bold)"
+error_symbol = "[❯](bold red)"
+
+[status]
+disabled = false
+format = "[$status]($style) "
+style = "red"
+
+[directory]
+style = "bold"
+truncation_length = 3
+
+[git_branch]
+format = "[$branch]($style) "
+style = "bright-black"
+
+[git_status]
+style = "yellow"
+
+[cmd_duration]
+format = "[$duration]($style) "
+style = "bright-black"

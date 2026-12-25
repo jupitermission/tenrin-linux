@@ -1,0 +1,15 @@
+[Unit]
+Description=Tenrin's name between the desktop and signing in (%i)
+Documentation=https://github.com/jupitermission/tenrin-linux
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=3
+ExecStart=/usr/lib/tenrin/tenrin-cover between %i
+Restart=no
+# Its own limits are 15 and 40 seconds; this is for one that hangs.
+RuntimeMaxSec=42
+TimeoutStopSec=2

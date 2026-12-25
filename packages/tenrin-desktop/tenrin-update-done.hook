@@ -1,0 +1,14 @@
+# After an update, systemd rebuilds the list of libraries and a few others at the
+# next start, about 2 seconds. pacman and systemd's own hooks have just done all
+# of them, so say so. Last, after 35-systemd-update.hook asks for it.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/
+
+[Action]
+Description = Marking the update as finished...
+When = PostTransaction
+Exec = /usr/lib/systemd/systemd-update-done

@@ -1,0 +1,19 @@
+Start without gathering the system report
+
+Hyprland runs lspci for its log each time it starts, even with the log off. That
+wakes every PCI device from sleep: 1.8 of 3 seconds on a ThinkPad T490s with
+Thunderbolt. `hyprctl systeminfo` still gathers it when asked.
+
+Tenrin's own.
+
+--- a/src/Compositor.cpp
++++ b/src/Compositor.cpp
+@@ -351,7 +351,7 @@
+     LOG(Log::DEBUG, "Runtime directory: {}", m_instancePath);
+     LOG(Log::DEBUG, "Hyprland PID: {}", m_hyprlandPID);
+     LOG(Log::DEBUG, "===== SYSTEM INFO: =====");
+-    LOG(Log::DEBUG, "{}", Helpers::SystemInfo::getSystemInfo());
++    LOG(Log::DEBUG, "Left out: it wakes every sleeping device. See hyprctl systeminfo");
+     LOG(Log::DEBUG, "========================");
+     LOG(Log::DEBUG, "\n\n"); // pad
+     LOG(Log::INFO, "If you are crashing, or encounter any bugs, please consult https://wiki.hypr.land/crashes-and-bugs/\n\n");

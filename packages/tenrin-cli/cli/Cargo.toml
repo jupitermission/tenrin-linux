@@ -1,0 +1,25 @@
+[package]
+name = "tenrin-cli"
+version = "0.15.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+description = "The tenrin command for Tenrin Linux, an Arch-based distribution"
+
+[[bin]]
+name = "tenrin"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = true
+strip = true

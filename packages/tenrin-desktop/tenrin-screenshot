@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# tenrin-screenshot: take and annotate screenshots (grim + slurp + satty)
+# or pick a colour on screen (hyprpicker), themed to the active Tenrin theme.
+set -euo pipefail
+
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+out_dir="${TENRIN_SCREENSHOTS_DIR:-$HOME/Pictures/Screenshots}"
+
+# Active theme colours from Noctalia (fallback to the Matte Black theme's).
+SLURP_BG="#14141488"
+SLURP_BORDER="#e68e0dff"
+SLURP_SELECTION="#e68e0d22"
+SLURP_BOX="#121212ee"
+capture_env="$data/tenrin/current/theme/capture.env"
+if [[ -r "$capture_env" ]]; then
+  # shellcheck disable=SC1090
+  source "$capture_env"
+fi
+
+usage() {
+  cat <<'EOF'
+Usage: tenrin-screenshot [area|window|screen|quick|color]
+
+  area    Select a region and open it in Satty (default)
+  window  Capture the focused window and open it in Satty
+  screen  Capture the focused screen and open it in Satty
+  quick   Select a region, save to ~/Pictures/Screenshots and copy to clipboard
+  color   Pick a colour from the screen and copy its hex code
+EOF
+}
+
+run_slurp() {
+  slurp -d -w 1 -F "JetBrains Mono" \
+    -b "$SLURP_BG" \
+    -c "$SLURP_BORDER" \
+    -s "$SLURP_SELECTION" \
+    -B "$SLURP_BOX"
+}
+
+run_satty() {
+  mkdir -p "$out_dir"
+  local args=(-f -)
+  if [[ ! -e "$config/satty/config.toml" && -r "$data/tenrin/current/theme/satty.toml" ]]; then
+    args=(--config "$data/tenrin/current/theme/satty.toml" "${args[@]}")
+  fi
+  if [[ -n "${TENRIN_SCREENSHOTS_DIR:-}" ]]; then
+    args+=(--output-filename "$out_dir/screenshot-%Y-%m-%d_%H-%M-%S.png")
+  fi
+  satty "${args[@]}"
+}
+
+mode="${1:-area}"
+case "$mode" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  area)
+    region="$(run_slurp)" || exit 0
+    [[ -n "$region" ]] || exit 0
+    grim -g "$region" -t ppm - | run_satty
+    ;;
+  window)
+    geom="$(hyprctl activewindow -j 2>/dev/null | jq -r 'select(.address != null and .size[0] > 0 and .size[1] > 0) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' || true)"
+    if [[ -z "$geom" ]]; then
+      notify-send "No active window" "Focus a window before capturing it."
+      exit 1
+    fi
+    grim -g "$geom" -t ppm - | run_satty
+    ;;
+  screen)
+    mon="$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' | head -1 || true)"
+    if [[ -n "$mon" ]]; then
+      grim -o "$mon" -t ppm - | run_satty
+    else
+      grim -t ppm - | run_satty
+    fi
+    ;;
+  quick)
+    region="$(run_slurp)" || exit 0
+    [[ -n "$region" ]] || exit 0
+    mkdir -p "$out_dir"
+    file="$out_dir/screenshot-$(date +%F_%H-%M-%S).png"
+    grim -g "$region" "$file"
+    wl-copy --type image/png <"$file"
+    notify-send "Screenshot saved" "$(basename "$file") copied to clipboard"
+    ;;
+  color)
+    picked="$(hyprpicker -a --format=hex || true)"
+    if [[ -n "$picked" ]]; then
+      notify-send "Colour picked" "$picked copied to clipboard"
+    fi
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,67 @@
+#!/usr/bin/bash
+# Copies Tenrin's single start-up and disk unlock program into the start-up files.
+# If the program or the pictures are missing, start-up keeps the text prompt.
+
+build() {
+  local f
+
+  add_binary /usr/lib/tenrin/tenrin-unlock
+  add_systemd_unit tenrin-unlock.service
+  # Console's password agent starts with sysinit. Start before that, or the
+  # plain-text prompt wins and the drawn screen never appears.
+  add_symlink /usr/lib/systemd/system/sysinit.target.wants/tenrin-unlock.service \
+    ../tenrin-unlock.service
+
+  add_file /usr/lib/systemd/system/systemd-ask-password-console.service.d/tenrin-unlock.conf
+  add_file /usr/lib/systemd/system/systemd-ask-password-console.path.d/tenrin-unlock.conf
+
+  for f in name.png lock.png error.png; do
+    add_file "/usr/share/tenrin/unlock/$f"
+  done
+
+  add_file /usr/share/fonts/TTF/JetBrainsMono-Regular.ttf
+  add_full_dir /etc/fonts
+  add_full_dir /usr/share/fontconfig
+  add_full_dir /usr/share/X11/xkb
+  add_file /usr/share/X11/xkb/rules/evdev.lst
+  # Accents typed with two keys. Without it the screen still works.
+  f=/usr/share/X11/locale/en_US.UTF-8/Compose
+  [[ -r $f ]] && add_file "$f"
+  [[ -s /etc/vconsole.conf ]] && add_file /etc/vconsole.conf
+
+  add_this_graphics_driver
+
+  # Fontconfig writes a cache; start-up can use the files without one.
+  add_dir /var/cache/fontconfig
+  add_dir /run/tenrin
+}
+
+# This computer's own graphics driver, so it gets ready while the password is
+# typed: the desktop can't start without it, and it takes a second or more. Only
+# this one, not every driver and its firmware. In another computer the simple
+# driver still shows the screen, and the right one loads once the disk is open.
+# NVIDIA's own is left out: it is very large, and may not match a new kernel yet.
+add_this_graphics_driver() {
+  local device class driver
+  for device in "${TENRIN_PCI:-/sys/bus/pci/devices}"/*; do
+    [[ -r $device/class && -e $device/driver/module ]] || continue
+    class="$(<"$device/class")"
+    [[ $class == 0x03* ]] || continue
+    driver="$(readlink -f "$device/driver/module")"
+    driver="${driver##*/}"
+    case $driver in
+      nvidia* | nouveau | nova* | vfio*) continue ;;
+    esac
+    # "?": never a reason for the start-up files to fail.
+    add_module "$driver?"
+  done
+}
+
+help() {
+  cat <<HELPEOF
+Tenrin's start-up and disk unlock screen. systemd still asks for the password;
+this single program draws the box and keeps the still name and tagline on screen
+right across switch-root until Hyprland adopts it. If graphics fail, the
+plain-text prompt still unlocks.
+HELPEOF
+}

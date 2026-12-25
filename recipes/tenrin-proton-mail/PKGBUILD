@@ -1,0 +1,41 @@
+# Maintainer: The Tenrin Project
+#
+# Proton Mail: Proton's own desktop app for Proton Mail and Proton Calendar.
+# An Install-menu recipe: it is built on the user's own machine from the .deb
+# Proton publishes, checked against the SHA-512 sum in Proton's own release
+# list (https://proton.me/download/mail/linux/version.json). Tenrin never
+# carries a copy. The app doesn't update itself on Linux, so each new release
+# means a new pkgver and sum here.
+
+pkgname=tenrin-proton-mail
+pkgver=1.16.1
+pkgrel=1
+pkgdesc="Proton Mail and Calendar, Proton's desktop app (recipe for Tenrin Linux)"
+arch=('x86_64')
+url="https://proton.me/mail/download"
+license=('GPL-3.0-only')
+depends=(
+  'alsa-lib' 'at-spi2-core' 'gtk3' 'hicolor-icon-theme' 'libdrm' 'libnotify'
+  'libxcb' 'libxtst' 'mesa' 'nss' 'xdg-utils'
+)
+provides=('proton-mail')
+conflicts=('proton-mail' 'proton-mail-bin')
+# Prebuilt by Proton: leave the binaries as they are.
+options=('!strip' '!debug')
+source=("ProtonMail-desktop-$pkgver.deb::https://proton.me/download/mail/linux/$pkgver/ProtonMail-desktop-beta.deb")
+noextract=("ProtonMail-desktop-$pkgver.deb")
+sha512sums=('5e2585499351eaf025add077823e3a842833c57922274a7605aca93f56a4af7584133626b869ffe6e10db81e2b82004b9d122b229d9fd53ce1b37be894c51905')
+
+package() {
+  bsdtar -xOf "ProtonMail-desktop-$pkgver.deb" data.tar.xz | bsdtar --no-same-owner -xf - -C "$pkgdir"
+  rm -rf "$pkgdir/usr/share/lintian"
+  # Debian keeps the icon in pixmaps; the hicolor theme is where launchers
+  # look. Despite its name it's an SVG, so it goes with the scalable icons.
+  install -Dm644 "$pkgdir/usr/share/pixmaps/proton-mail.png" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/proton-mail.svg"
+  rm -rf "$pkgdir/usr/share/pixmaps"
+  install -Dm644 "$pkgdir/usr/share/doc/proton-mail/copyright" \
+    "$pkgdir/usr/share/licenses/$pkgname/copyright"
+  rm -rf "$pkgdir/usr/share/doc"
+  chmod -R u+rwX,go+rX,go-w "$pkgdir"
+}

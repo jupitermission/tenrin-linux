@@ -1,0 +1,16 @@
+
+  Tenrin Linux (live)
+
+  Tenrin is running from this stick. Nothing on the computer's own disks
+  has been touched, and nothing you do here is kept after a restart.
+
+  Install Tenrin   tenrin-installer
+  Reset password   tenrin-reset-password   after unlocking an installed disk
+  Get online       nmtui                   Wi-Fi; a cable works by itself
+  Keyboard         loadkeys uk             or your country's code
+  Be root          sudo -i                 no password; for mending a computer
+  Switch off       poweroff
+
+  The desktop is on the first screen (Ctrl + Alt + F1), and a shell like
+  this one on the second (Ctrl + Alt + F2).
+

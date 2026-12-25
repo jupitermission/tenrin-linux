@@ -1,0 +1,5 @@
+# Per-drive I/O scheduler defaults. Whole disks only; partitions share their disk's queue.
+# NVMe drives handle deep queues in hardware, so leave them on none.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="nvme[0-9]*n[0-9]*", ATTR{queue/scheduler}="none"
+# SATA, SCSI, MMC and virtual disks use kyber to keep interactive reads responsive under write load.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]*|mmcblk[0-9]*|vd[a-z]*", ATTR{queue/scheduler}="kyber"

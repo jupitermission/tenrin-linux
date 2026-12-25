@@ -1,0 +1,141 @@
+# Maintainer: The Tenrin Project
+#
+# Hyprland, by Arch's recipe (Caleb Maclennan, ThatOneCalculator, Brenno Lemos,
+# Gabriel Fox) with three small patches from Omarchy, all off until asked for:
+#   hypr-startup-hold          the picture on the screen stays until a named
+#                              layer, Tenrin's start-up cover, is over it
+#   hypr-startup-cursor        no pointer until one is wanted
+#   hypr-monitor-added-zoom    the first pictures aren't magnified when
+#                              animations are off
+# and one of Tenrin's own:
+#   hypr-start-without-report  no hardware report for the log at each start,
+#                              which took up to 1.8 seconds
+#
+# A new release: change pkgver and the sum, see that the patches still fit, then
+# rebuild tenrin-hyprbars. If one no longer fits it can be left out: the desktop
+# starts without it, with a moment of black.
+
+pkgname=tenrin-hyprland
+_name=hyprland
+pkgver=0.57.2
+pkgrel=3
+pkgdesc="Hyprland, the desktop's window manager, with a start-up that never goes black (packaged for Tenrin Linux)"
+arch=(x86_64)
+url="https://github.com/hyprwm/${_name^}"
+license=(BSD-3-Clause MIT)
+depends=(cairo # libcairo.so
+         tenrin-aquamarine
+         libgcc # libgcc_s.so
+         'libstdc++' # libstdc++.so
+         glibc # libc.so libm.so
+         glib2
+         glslang # libglslang-default-resource-limits.so libglslang.so
+         hyprcursor
+         hyprgraphics
+         hyprland-guiutils
+         hyprlang
+         hyprutils
+         hyprwire
+         lcms2
+         libcanberra
+         libdrm # libdrm.so
+         libei
+         libglvnd
+         libinput # libinput.so
+         libx11
+         libxcb # libxcb-dri3.so libxcb-present.so libxcb-render.so libxcb-res.so libxcb-shm.so libxcb.so libxcb-xfixes.so libxcb-xinput.so
+         libxcomposite # libxcb-composite.so
+         libxcursor # libXcursor.so
+         libxfixes
+         libxkbcommon
+         libxrender
+         lua # liblua.so
+         mesa # libgbm.so
+         muparser # libmuparser.so
+         opengl-driver
+         pango
+         pixman
+         re2
+         sdbus-cpp
+         tomlplusplus
+         util-linux-libs
+         wayland
+         wayland-protocols
+         xcb-proto
+         xcb-util
+         xcb-util-errors # libxcb-errors.so
+         xcb-util-image
+         xcb-util-keysyms
+         xcb-util-renderutil # libxcb-render-util.so
+         xcb-util-wm # libxcb-ewmh.so  libxcb-icccm.so
+         xorg-xwayland)
+makedepends=(cmake
+             glaze
+             hyprland-protocols
+             hyprwayland-scanner
+             meson
+             ninja
+             xorgproto)
+optdepends=('hyprshutdown: clean logout and shutdown helper'
+            'xdg-desktop-portal-hyprland: xdg-desktop-portal backend for hyprland')
+provides=("$_name=$pkgver" wayland-compositor)
+conflicts=("$_name")
+replaces=("$_name")
+_archive="${_name^}-$pkgver"
+source=("$_archive.tar.gz::$url/releases/download/v$pkgver/source-v$pkgver.tar.gz"
+        hypr-monitor-added-zoom.patch
+        hypr-startup-hold.patch
+        hypr-startup-cursor.patch
+        hypr-start-without-report.patch
+        LICENSE.omarchy)
+sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d'
+            '8dde72284cdddfc7937f1eda9e3fd1c6e1b1392f953ae65ccacee4e3ad43646c'
+            'f1fc3883d8e59acb64439a31c08349915373a6ec890584f872a48bcb6a975e9d'
+            '753ff50093b7f67e28791d38fdc288d9def18c5db33af3b9a5b0eb5bd768ebd0'
+            '4965053727bffae1ed4fe87b0d1e9450caa0ecb411c79e7eaef22044384cdc04'
+            '717ba1949502290f8e47688ae2e323acd06c8ca47aec9f7596b15f678c1af4a2')
+
+prepare() {
+	ln -sf hyprland-source "$_archive"
+	cd "$_archive"
+	local fix
+	for fix in hypr-monitor-added-zoom hypr-startup-hold hypr-startup-cursor hypr-start-without-report; do
+		patch -Np1 --fuzz=0 -i "$srcdir/$fix.patch"
+	done
+	sed -i -e '/^release:/{n;s/-D/-DCMAKE_SKIP_RPATH=ON -D/}' Makefile
+	sed -i -e '/find_package.glaze/s/7...<8 //' {.,hyprpm,start}/CMakeLists.txt
+}
+
+build() {
+	cd "$_archive"
+	make release PREFIX=/usr
+}
+
+package() {
+	depends+=(libEGL.so
+	          libGLESv2.so
+	          libaquamarine.so
+	          libcanberra.so
+	          libeis.so
+	          libgio-2.0.so
+	          libgobject-2.0.so
+	          libhyprcursor.so
+	          libhyprgraphics.so
+	          libhyprutils.so
+	          libhyprwire.so
+	          liblcms2.so
+	          libpango-1.0.so
+	          libpangocairo-1.0.so
+	          libpixman-1.so
+	          libre2.so
+	          libreadline.so
+	          libuuid.so
+	          libwayland-server.so
+	          libxkbcommon.so)
+	cd "$_archive"
+	make DESTDIR="$pkgdir" install
+	rm -fv "$pkgdir/usr/include/hyprland/src/version.h.in"
+	# Its plugin manager stays out: Tenrin builds the one plugin it uses.
+	find "$pkgdir" -name '*hyprpm*' -delete
+	install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE "$srcdir/LICENSE.omarchy"
+}

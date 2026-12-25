@@ -1,0 +1,26 @@
+{
+  "mode": "{{mode}}",
+  "field": "{{colors.surface_container_lowest.default.hex}}",
+  "surfaceLow": "{{colors.surface_container_low.default.hex}}",
+  "window": "{{colors.surface.default.hex}}",
+  "raised": "{{colors.surface_container.default.hex}}",
+  "foreground": "{{colors.on_surface.default.hex}}",
+  "secondary": "{{colors.on_surface_variant.default.hex}}",
+  "boundary": "{{colors.outline_variant.default.hex}}",
+  "focus": "{{colors.primary.default.hex}}",
+  "error": "{{colors.error.default.hex}}",
+  "success": "{{colors.terminal_normal_green.default.hex}}",
+  "warning": "{{colors.terminal_normal_yellow.default.hex}}",
+  "link": "{{colors.terminal_normal_blue.default.hex}}",
+  "inUse": "{{colors.primary.default.hex}}",
+  "textSelection": "{{colors.primary_container.default.hex}}",
+  "textSelectionText": "{{colors.on_primary_container.default.hex}}",
+  "accents": [
+    "{{colors.terminal_normal_red.default.hex}}",
+    "{{colors.terminal_normal_yellow.default.hex}}",
+    "{{colors.terminal_normal_green.default.hex}}",
+    "{{colors.terminal_normal_cyan.default.hex}}",
+    "{{colors.terminal_normal_blue.default.hex}}",
+    "{{colors.terminal_normal_magenta.default.hex}}"
+  ]
+}

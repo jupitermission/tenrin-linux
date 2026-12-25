@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Write
+GenericName=Markdown editor
+Comment=Compose and edit Markdown documents
+Exec=tenrin-write %f
+Icon=tenrin-write
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/markdown;text/plain;
+Keywords=markdown;writing;notes;
+StartupWMClass=tenrin-write

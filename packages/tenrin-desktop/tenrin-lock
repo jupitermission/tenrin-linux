@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# tenrin-lock: locks the screen. The wallpaper behind frosted glass, and one
+# password box in the middle; a fingerprint works too, if one is enrolled.
+#
+#   tenrin-lock              lock, and return when unlocked
+#   tenrin-lock --print      print the settings it would use, and lock nothing
+#
+# Hyprlock does the locking. Its settings are written afresh each time, to a
+# private file: it measures in the screen's own dots, so every size here is
+# multiplied by that screen's scale, less a quarter on a scaled-up screen.
+# Colours come from the active theme
+# (config/noctalia/templates/lock.conf).
+set -euo pipefail
+
+data="${XDG_DATA_HOME:-$HOME/.local/share}/tenrin"
+runtime="${XDG_RUNTIME_DIR:?no session to lock}"
+colours="$data/current/theme/lock.conf"
+symbol="$data/current/theme/lock-finger.svg"
+settings="$runtime/tenrin-lock.conf"
+
+# The Matte Black theme's, if Noctalia hasn't written any yet.
+# shellcheck disable=SC2016 # Hyprlock's own $names, not bash's
+fallback_colours='$accent = rgb(e68e0d)
+$box = rgba(121212d1)
+$behind = rgb(121212)
+$text = rgb(e0e0e0)
+$wrong = rgb(e57373)
+$hintcolour = a0a0a0
+$failcolour = e57373'
+
+# Whether this person has a finger enrolled. Two seconds at most: a reader
+# that doesn't answer mustn't keep the screen unlocked.
+has_finger() {
+  local fingers
+  command -v fprintd-list >/dev/null || return 1
+  fingers="$(timeout 2 fprintd-list "$(id -un)" 2>/dev/null)" || return 1
+  grep -q '^ - #' <<<"$fingers"
+}
+
+# screens: name, height in dots and scale, one screen a line. The box grows less
+# than the desktop does, the same as the disk password screen (start-up.h).
+screens() {
+  timeout 2 hyprctl monitors -j 2>/dev/null |
+    jq -r '.[] | [.name, (if (.transform % 2) == 1 then .width else .height end), .scale * (if .scale > 1 then ([0.75, 1 / .scale] | max) else 1 end)] | @tsv'
+}
+
+write_settings() {
+  local finger="$1" name height scale wallpaper icon outputs
+  # A failed or empty monitor query must still leave a password box.
+  if ! outputs="$(screens)" || [[ -z $outputs ]]; then
+    write_plain
+    return
+  fi
+  if [[ -r $colours ]]; then cat "$colours"; else echo "$fallback_colours"; fi
+  cat <<EOF
+
+general {
+  hide_cursor = true
+  ignore_empty_input = true
+  # Sizes below already allow for the scale.
+  fractional_scaling = 2
+  fail_timeout = 2500
+}
+
+auth {
+  fingerprint {
+    enabled = $finger
+  }
+}
+
+animations {
+  enabled = false
+}
+EOF
+  while IFS=$'\t' read -r name height scale; do
+    wallpaper="$(timeout 2 noctalia msg wallpaper-get "$name" 2>/dev/null | head -n 1)" || true
+    # A screen Noctalia hasn't met yet gets the main wallpaper.
+    [[ -r $wallpaper ]] || wallpaper="$(timeout 2 noctalia msg wallpaper-get 2>/dev/null | head -n 1)" || true
+    [[ -r $wallpaper ]] || wallpaper=""
+    icon=""
+    if [[ $finger == true && -r $symbol ]]; then
+      # Drawn at this screen's exact size: Hyprlock shows no SVG here.
+      icon="$runtime/tenrin-lock-finger-$name.png"
+      rsvg-convert -w "$(dots 28 "$scale")" -h "$(dots 28 "$scale")" -o "$icon" "$symbol" 2>/dev/null || icon=""
+    fi
+    screen "$name" "$height" "$scale" "$wallpaper" "$icon"
+  done <<<"$outputs"
+}
+
+# dots <size> <scale>: a size in the screen's own dots.
+dots() { awk -v size="$1" -v scale="$2" 'BEGIN { print int(size * scale + 0.5) }'; }
+
+# screen <name> <height> <scale> <wallpaper> <fingerprint symbol>
+screen() {
+  # Blur grows with the screen's height, so the glass looks the same on all.
+  awk -v name="$1" -v height="$2" -v scale="$3" -v wallpaper="$4" -v icon="$5" '
+    function dots(size) { return int(size * scale + 0.5) }
+    BEGIN {
+      print "\nbackground {"
+      print "  monitor = " name
+      if (wallpaper != "") print "  path = " wallpaper
+      print "  color = $behind"
+      print "  blur_passes = 3"
+      print "  blur_size = " int(height / 1080 * 7 + 0.5)
+      print "  noise = 0.011"
+      print "  contrast = 1.0"
+      print "  brightness = 0.92"
+      print "  vibrancy = 0.0"
+      print "}"
+      # The milky layer that makes it frosted glass and not only a blur.
+      print "\nshape {"
+      print "  monitor = " name
+      print "  size = 100%, 100%"
+      print "  color = rgba(b8addb13)"
+      print "  rounding = 0"
+      print "  border_size = 0"
+      print "  position = 0, 0"
+      print "  halign = center"
+      print "  valign = center"
+      print "  zindex = 0"
+      print "}"
+      print "\ninput-field {"
+      print "  monitor = " name
+      # The outline is drawn outside the size given: 400 x 56 with it.
+      print "  size = " dots(400) - 2 * dots(2) ", " dots(56) - 2 * dots(2)
+      print "  outline_thickness = " dots(2)
+      print "  rounding = 0"
+      print "  outer_color = $accent"
+      print "  inner_color = $box"
+      print "  font_color = $text"
+      print "  font_family = JetBrains Mono"
+      print "  check_color = $accent"
+      print "  fail_color = $wrong"
+      print "  capslock_color = $accent"
+      print "  dots_size = 0.16"
+      print "  dots_spacing = 0.7"
+      print "  dots_center = true"
+      print "  fade_on_empty = false"
+      print "  placeholder_text = <span size=\"" dots(12) "pt\" foreground=\"##$hintcolour\">Enter password</span>"
+      print "  fail_text = <span size=\"" dots(12) "pt\" foreground=\"##$failcolour\">Wrong password</span>"
+      print "  position = 0, 0"
+      print "  halign = center"
+      print "  valign = center"
+      print "  zindex = 1"
+      print "}"
+      if (icon != "") {
+        print "\nimage {"
+        print "  monitor = " name
+        print "  path = " icon
+        print "  size = " dots(28)
+        print "  rounding = 0"
+        print "  border_size = 0"
+        print "  position = " dots(172) ", 0"
+        print "  halign = center"
+        print "  valign = center"
+        print "  zindex = 2"
+        print "}"
+      }
+    }'
+}
+
+# The plainest settings there are, for when the ones above won't do.
+# shellcheck disable=SC2016 # Hyprlock's own $names
+write_plain() {
+  echo "$fallback_colours"
+  printf '\nbackground {\n  color = $behind\n}\n'
+  printf '\ninput-field {\n  size = 400, 56\n  outline_thickness = 2\n  rounding = 0\n'
+  printf '  outer_color = $accent\n  inner_color = $behind\n  font_color = $text\n  font_family = JetBrains Mono\n'
+  printf '  fail_color = $wrong\n  fade_on_empty = false\n  placeholder_text = Enter password\n'
+  printf '  fail_text = Wrong password\n  position = 0, 0\n  halign = center\n  valign = center\n}\n'
+}
+
+finger=false
+if has_finger; then finger=true; fi
+
+if [[ ${1:-} == --print ]]; then
+  write_settings "$finger"
+  exit 0
+fi
+
+# The USB stick's user has no password, so nobody could get back in.
+if grep -qsx 'VARIANT_ID=live' /etc/os-release; then
+  echo "The USB stick doesn't lock: it has no password." >&2
+  exit 1
+fi
+
+# One lock at a time; asking again while locked is fine.
+umask 077
+exec 9>"$runtime/tenrin-lock.busy"
+flock -n 9 || exit 0
+
+write_settings "$finger" >"$settings" || write_plain >"$settings"
+
+# Hyprlock ends with 0 once someone has signed in. Anything else is a fault:
+# the screen may not be locked, or is locked with nothing to type into. So start
+# it again, looking the same the first time and plain after that, and never give up.
+tries=0
+until hyprlock --quiet --config "$settings" 9>&-; do
+  tries=$((tries + 1))
+  echo "Hyprlock stopped by itself (time $tries); starting it again." >&2
+  if ((tries > 1)); then write_plain >"$settings"; fi
+  if ((tries > 3)); then sleep 1; fi
+done
+rm -f "$settings" "$runtime"/tenrin-lock-finger-*.png
