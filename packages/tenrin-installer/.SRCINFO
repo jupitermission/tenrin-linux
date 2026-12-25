@@ -1,7 +1,7 @@
 pkgbase = tenrin-installer
 	pkgdesc = The installer on the live stick of Tenrin Linux, an Arch-based distribution
 	pkgver = 0.1.0
-	pkgrel = 20
+	pkgrel = 21
 	url = https://github.com/jupitermission/tenrin-linux
 	arch = x86_64
 	license = MIT

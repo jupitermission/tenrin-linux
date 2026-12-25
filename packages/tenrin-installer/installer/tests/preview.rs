@@ -176,3 +176,87 @@ fn the_preview_has_no_install_in_it() {
         assert!(out.stdout.is_empty());
     }
 }
+
+/// Plain Linux text console (`TERM=linux`, 80x24, no compositor) completes the
+/// full keyboard flow, hides passwords and puts the console back cleanly.
+#[test]
+fn plain_text_console_fallback_works_and_restores_terminal() {
+    let mut t = Terminal::run_with_term("linux", &["--preview"], 80, 24);
+    let before = t.before.clone();
+    t.see("Which keyboard do you have?");
+    t.see("1 of 5");
+    t.press("\r");
+    t.see("Which disk should Tenrin go on?");
+    t.press("\x1b[B\r");
+    t.see("What's your name?");
+    t.press("Ada Lovelace\r");
+    t.see("ada");
+    t.press("\r");
+    t.see("Choose a password");
+    t.press("plain-console-secret!\r");
+    t.press("plain-console-secret!\r");
+    t.see("Erase Harbour T7, 512 GB and install Tenrin?");
+    t.press("erase\r");
+    t.see(DONE);
+    t.see("Recovery key");
+    t.press("\r");
+    assert_eq!(t.end().code(), Some(0));
+    assert_eq!(t.settings(), before);
+    assert_put_back(&t.raw);
+    let said = String::from_utf8_lossy(&t.raw);
+    assert!(
+        !said.contains("plain-console-secret!"),
+        "Password appeared in plain-text console output"
+    );
+}
+
+/// Short, mismatched and cancelled passwords (`Esc` and `Ctrl-C`) never echo
+/// secrets, leave nothing written and restore the terminal cleanly.
+#[test]
+fn wrong_and_cancelled_passwords_leave_no_secrets_and_restore_terminal() {
+    for term in ["foot", "linux"] {
+        let mut t = Terminal::run_with_term(term, &["--preview"], 80, 24);
+        let before = t.before.clone();
+        t.see("1 of 5");
+        t.press("\r");
+        t.see("2 of 5");
+        t.press("\x1b[B\r");
+        t.see("3 of 5");
+        t.press("Ada Lovelace\r\r");
+        t.see("Choose a password");
+
+        // Too short (< 8 characters).
+        t.press("tiny123\r");
+        t.see("at least 8 characters");
+
+        // Mismatched confirmation.
+        t.press("\x15tenrin-secret-first!\r");
+        t.press("tenrin-secret-other!\r");
+        t.see("The two passwords aren't the same.");
+
+        // Esc mid-password cancels back to the previous step without keeping it.
+        t.press("\x1b");
+        t.see("What's your name?");
+        t.press("\r\r");
+        t.see("Choose a password");
+
+        // Ctrl-C mid-password exits cleanly and puts the terminal back.
+        t.press("tenrin-cancelled-secret!");
+        t.press("\x03");
+        assert_eq!(t.end().code(), Some(0), "term={term}");
+        assert_eq!(t.settings(), before, "term={term}");
+        assert_put_back(&t.raw);
+        let said = String::from_utf8_lossy(&t.raw);
+        for secret in [
+            "tiny123",
+            "tenrin-secret-first!",
+            "tenrin-secret-other!",
+            "tenrin-cancelled-secret!",
+        ] {
+            assert!(
+                !said.contains(secret),
+                "Secret {secret:?} leaked into PTY output (term={term})"
+            );
+        }
+    }
+}

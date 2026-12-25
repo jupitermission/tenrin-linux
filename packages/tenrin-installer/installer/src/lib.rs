@@ -538,6 +538,9 @@ fn still_chosen(disks: &[Disk], chosen: &Disk) -> Result<()> {
 pub enum Moment {
     DiskClaimed,
     PartitionClaimed,
+    EspFormatted,
+    LuksFormatted,
+    RecoveryKeyEnrolled,
     Mounted,
 }
 type Watch<'a> = &'a mut dyn FnMut(Moment) -> Result<()>;
@@ -828,9 +831,30 @@ pub fn rehearse_watched(
     key: &[u8],
     watch: Watch,
 ) -> Result<Installed> {
-    let job = Job::rehearsal(d, boot, confirmation, key);
     let mut journal = journal::Journal::null();
-    step(job, watch, &mut journal, |_, _, _| Ok(()))
+    rehearse_watched_with_journal(d, boot, confirmation, key, watch, &mut journal)
+}
+
+/// The same step, stopping at each moment for the test to look or to fail,
+/// while recording structured non-secret phase/step entries to `journal`.
+#[cfg(feature = "rehearsal-hooks")]
+pub fn rehearse_watched_with_journal(
+    d: &Disk,
+    boot: &str,
+    confirmation: &str,
+    key: &[u8],
+    watch: Watch,
+    journal: &mut journal::Journal,
+) -> Result<Installed> {
+    let id = d.identity();
+    journal.start(journal::Phase::Execute, id.as_ref());
+    let job = Job::rehearsal(d, boot, confirmation, key);
+    let result = step(job, watch, journal, |_, _, _| Ok(()));
+    match &result {
+        Ok(_) => journal.ok(journal::Phase::Execute, id.as_ref(), None),
+        Err(error) => journal.fail(journal::Phase::Execute, id.as_ref(), error),
+    }
+    result
 }
 
 /// The prepared disk, unlocked and still held, as the next step gets it.
@@ -937,6 +961,7 @@ fn step(
 
     let mut esp_claim = Some(claim(&held.esp.path, &held.esp.device)?);
     held.check()?;
+    watch(Moment::EspFormatted)?;
     drop(root_claim);
     let mut luks = luks::LuksControl::system_logging();
     let pass = luks::Passphrase::from_bytes(key)?;
@@ -955,6 +980,7 @@ fn step(
         id.as_ref(),
         None,
     );
+    watch(Moment::LuksFormatted)?;
     journal.step(
         journal::Phase::Execute,
         "recovery-key",
@@ -976,6 +1002,7 @@ fn step(
         id.as_ref(),
         None,
     );
+    watch(Moment::RecoveryKeyEnrolled)?;
 
     let mut made = vec![];
     let map = format!("tenrin-{root}");
