@@ -33,7 +33,7 @@ Land the current update cleanly, fix data-safety and lock bugs, capture the base
 ### Going public on GitHub
 
 - [x] Repository opened on GitHub (`jupitermission/tenrin-linux`, labelled clearly as the working baseline while the Rust tracks build in the open)
-- [ ] Straight after going public, upload the link preview picture (`assets/identity/link-preview.svg`, rendered as PNG) in repository settings; GitHub doesn't offer this while the repository is private
+- [x] Link preview picture (`assets/identity/link-preview.svg`, rendered as PNG) uploaded in repository settings
 
 **Gate:** Encrypted install, updates, cancelled updates, interrupted-update recovery, lock/suspend and baseline measurements all pass in the VM. Noctalia-only feature work stops here.
 
