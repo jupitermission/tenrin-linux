@@ -185,7 +185,8 @@ disks)
   check "no disk is in use at the end" refuse taken
   # Where the target is in the installer's list, which has lsblk's order.
   echo "TENRIN-TARGET-ROW $(everything | jq '[.blockdevices[]
-    | select(.type == "disk" and .serial != "tenrin-stick-01") | .serial] | index("tenrin-blank-02")')"
+    | select(.type == "disk" and .serial != "tenrin-stick-01" and (.path | startswith("/dev/zram") | not))
+    | .serial] | index("tenrin-blank-02")')"
   ;;
 # The installer has been closed: the desktop is left, the chosen keyboard stays
 # across a change of theme, and the Command Bar is opened, as its key does.
