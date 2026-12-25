@@ -9,7 +9,7 @@ The Rust crate lives in `installer/`, so it never collides with makepkg's own `s
 ## Two halves
 
 - **`tenrin-installer`**: the screens, run by the live session's ordinary user, in any terminal or on the plain text screen. Nothing is written before the last answer.
-- **`tenrin-installer install`**: the root half, which the screens start with `sudo -n`. It checks every answer again and looks the disk up afresh. The answers come in as one line of JSON, then the password, on standard input only; progress goes out as one JSON object a line (`src/progress.rs`). Everything the tools say goes to `/run/tenrin-installer/install.log`: in memory, for root only.
+- **`tenrin-installer install`**: the root half, which the screens start with `sudo -n`. It runs the typed eight-phase state machine (`Discover → Answers → Plan → Validate → Confirm → PreflightRevalidate → Execute → Verify`), checking every answer again and looking the disk up afresh before any write. The answers come in as one line of JSON, then the password, on standard input only; progress goes out as one JSON object a line (`src/progress.rs`). Everything the tools say goes to `/run/tenrin-installer/install.log`, and structured non-secret phase records go to `/run/tenrin-installer/journal.jsonl`: both in memory, for root only.
 - **`tenrin-installer keyboard <layout>`**: the plain text screens' keyboard layout, for when Hyprland isn't running. Known layouts only.
 
 The packages come from `/usr/lib/tenrin-live/packages/` (`arch`, `lists` and `tenrin`), checked against their signatures.

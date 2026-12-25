@@ -3,10 +3,13 @@
 //! progress goes out, one JSON object to a line. Everything the tools say goes
 //! to a log in memory that only root can read.
 use crate::{
-    command, install_chosen, keep_in_memory, no_crash_dumps,
+    command,
+    journal::{Journal, Phase},
+    keep_in_memory, no_crash_dumps,
     screens::Answers,
     secure_boot_off,
     settings::{console_name, Secret, KEYBOARDS},
+    system::install_chosen_with_journal,
     Folders, Identity, NotCleaned, Progress, Settings, Stage, State,
 };
 use anyhow::{bail, ensure, Context, Result};
@@ -205,15 +208,16 @@ pub(crate) fn install() -> bool {
             }
             return Err(error).context("Could not lock the installer's folder");
         }
+        let journal = Journal::from_file(private("journal.jsonl", true)?);
         let screens = turn_output_to(&private("install.log", true)?)?;
-        Ok::<_, anyhow::Error>(Some((lock, screens)))
+        Ok::<_, anyhow::Error>(Some((lock, screens, journal)))
     })();
     let failed = |doing, disk, error: anyhow::Error| Progress::Failed {
         doing,
         disk,
         reason: format!("{error:#}"),
     };
-    let (_lock, screens) = match ready {
+    let (_lock, screens, mut journal) = match ready {
         Ok(Some(ready)) => ready,
         Ok(None) => {
             say(&mut *early, &Progress::Busy);
@@ -233,22 +237,29 @@ pub(crate) fn install() -> bool {
         }
         say(&mut &screens, &progress);
     };
-    let result = read_request(&mut *input).and_then(|(settings, disk, confirmation, password)| {
-        let [arch, lists, tenrin] = FOLDERS.map(String::from);
-        let folders = Folders {
-            arch,
-            lists,
-            tenrin,
-        };
-        install_chosen(
-            &disk,
-            &confirmation,
-            password.bytes(),
-            &settings,
-            &folders,
-            &tell,
-        )
-    });
+    let result = match read_request(&mut *input) {
+        Ok((settings, disk, confirmation, password)) => {
+            let [arch, lists, tenrin] = FOLDERS.map(String::from);
+            let folders = Folders {
+                arch,
+                lists,
+                tenrin,
+            };
+            install_chosen_with_journal(
+                &disk,
+                &confirmation,
+                password.bytes(),
+                &settings,
+                &folders,
+                &tell,
+                &mut journal,
+            )
+        }
+        Err(error) => {
+            journal.fail(Phase::Answers, None, &error);
+            Err(error)
+        }
+    };
     let installed = match result {
         Ok(installed) => installed,
         Err(error) => {

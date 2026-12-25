@@ -66,10 +66,20 @@ impl Disk {
         })
     }
 
+    /// The full serial number, sanitised for terminal display.
+    pub(crate) fn serial_words(&self) -> String {
+        text(&self.serial).map_or_else(|| "Unknown".into(), plain)
+    }
+
     /// The end of the serial number, for telling two alike apart.
     pub(crate) fn serial_end(&self) -> String {
         let serial = plain(text(&self.serial).unwrap_or_default());
         serial[serial.len().saturating_sub(6)..].to_owned()
+    }
+
+    /// Rounded decimal size alongside the exact byte count.
+    pub(crate) fn exact_size_words(&self) -> String {
+        format!("{} ({} bytes)", self.size_words(), group_digits(self.size))
     }
 
     pub(crate) fn contents(&self) -> &'static str {
@@ -101,6 +111,19 @@ impl Disk {
             _ => "looks empty",
         }
     }
+}
+
+/// Formats an integer with comma thousands separators for plain reading.
+fn group_digits(value: u64) -> String {
+    let digits = value.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (idx, ch) in digits.chars().enumerate() {
+        if idx > 0 && (digits.len() - idx).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -197,8 +220,12 @@ mod tests {
             );
         }
         assert_eq!(d.name(), "Evil?[2J ?31m? Disk");
+        assert_eq!(d.serial_words(), "serial-?-123456?");
+        assert_eq!(d.exact_size_words(), "34 GB (34,359,738,368 bytes)");
         d.model = Some("  ".into());
         assert_eq!(d.name(), "A disk that gives no name");
+        d.serial = None;
+        assert_eq!(d.serial_words(), "Unknown");
         d.tran = None;
         assert_eq!(d.connection(), None);
     }

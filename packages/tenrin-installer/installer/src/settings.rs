@@ -2,6 +2,7 @@
 use anyhow::{ensure, Context, Result};
 use std::path::Path;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub full_name: String,
     pub username: String,
@@ -360,8 +361,7 @@ impl Secret {
         }
         Self(text)
     }
-    #[cfg(any(test, feature = "rehearsal-hooks"))]
-    pub(crate) fn from_bytes(bytes: &[u8]) -> Self {
+    pub fn from_bytes(bytes: &[u8]) -> Self {
         let mut text = Vec::with_capacity(bytes.len());
         text.extend_from_slice(bytes);
         Self(text)

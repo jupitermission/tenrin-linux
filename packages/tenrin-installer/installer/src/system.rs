@@ -8,11 +8,15 @@
 //! system has an empty /run of its own, and the firmware's boot list is never
 //! mounted, so nothing installed can reach it.
 use crate::{
-    choose, command, files, finish, finish_telling, mapped, open, packages,
+    candidate, choose, command, files, finish, finish_telling,
+    journal::{Journal, Outcome, Phase},
+    machine::{self, Discovered, Executed, InstallAnswers, MachineBackend, Plan},
+    mapped, mounted, open, packages,
     progress::{Counter, Tell},
-    run,
+    run, secure_boot_off,
     settings::{check_unused, Secret},
-    step, Disk, Folders, Identity, Installed, Job, Made, Open, Progress, Settings, Stage, Target,
+    step, Choices, Disk, Folders, Identity, Installed, Job, Made, Open, Progress, Settings, Stage,
+    Target,
 };
 use anyhow::{ensure, Context, Result};
 use files::Ids;
@@ -24,10 +28,9 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
-use uuid::Uuid;
 
 /// Switched on in the new system. systemctl refuses a name that isn't there.
-const SERVICES: [&str; 8] = [
+pub(crate) const SERVICES: [&str; 8] = [
     "NetworkManager.service",
     "bluetooth.service",
     "systemd-timesyncd.service",
@@ -52,8 +55,24 @@ pub fn install(
     settings: &Settings,
     folders: &Folders,
 ) -> Result<Installed> {
-    let job = Job::rehearsal(d, boot, confirmation, password);
-    put_on(job, settings, folders)
+    let disk = d
+        .identity()
+        .context("The rehearsal disk has no valid identity")?;
+    let answers = InstallAnswers {
+        settings: settings.clone(),
+        disk,
+        confirmation: confirmation.to_owned(),
+        password: Secret::from_bytes(password),
+        folders: folders.clone(),
+    };
+    let mut backend = RealBackend {
+        mode: Mode::Rehearsal {
+            boot: boot.to_owned(),
+        },
+        tell: &|_| (),
+    };
+    let mut journal = Journal::null();
+    machine::run(&mut backend, answers, &mut journal)
 }
 
 /// The same on the disk the person chose, whatever is on it now. `identity` is
@@ -67,49 +86,158 @@ pub fn install_chosen(
     folders: &Folders,
     tell: Tell,
 ) -> Result<Installed> {
-    tell(Progress::at(Stage::Check));
-    let disk = choose::chosen(identity)?;
-    let job = Job {
-        disk: &disk,
-        target: Target::Chosen(identity),
+    let mut journal = Journal::null();
+    install_chosen_with_journal(
+        identity,
         confirmation,
-        key: password,
-        tell,
-    };
-    put_on(job, settings, folders)
-}
-
-fn put_on(job: Job, settings: &Settings, folders: &Folders) -> Result<Installed> {
-    let (password, tell) = (job.key, job.tell);
-    settings.check()?;
-    settings.check_locale_exists(Path::new("/usr/share/i18n/locales"))?;
-    settings.check_password(password)?;
-    let names = packages::wanted(packages::needs_nvidia(Path::new("/sys/bus/pci/devices"))?);
-    folders.check(&names)?;
-    // Files made here and by every tool get their ordinary permissions, however
-    // the installer was started.
-    unsafe { libc::umask(0o022) };
-    let what = What {
         password,
         settings,
         folders,
-        names: &names,
+        tell,
+        &mut journal,
+    )
+}
+
+#[cfg_attr(feature = "rehearsal-hooks", allow(dead_code))]
+pub(crate) fn install_chosen_with_journal(
+    identity: &Identity,
+    confirmation: &str,
+    password: &[u8],
+    settings: &Settings,
+    folders: &Folders,
+    tell: Tell,
+    journal: &mut Journal,
+) -> Result<Installed> {
+    tell(Progress::at(Stage::Check));
+    let answers = InstallAnswers {
+        settings: settings.clone(),
+        disk: identity.clone(),
+        confirmation: confirmation.to_owned(),
+        password: Secret::from_bytes(password),
+        folders: folders.clone(),
+    };
+    let mut backend = RealBackend {
+        mode: Mode::Chosen,
         tell,
     };
-    step(job, &mut |_| Ok(()), |disk, made| build(disk, made, &what))
+    machine::run(&mut backend, answers, journal)
+}
+
+enum Mode {
+    Chosen,
+    Rehearsal { boot: String },
+}
+
+struct RealBackend<'a> {
+    mode: Mode,
+    tell: Tell<'a>,
+}
+
+impl MachineBackend for RealBackend<'_> {
+    fn discover(&mut self) -> Result<Discovered> {
+        let secure_boot_error = secure_boot_off().err().map(|e| format!("{e:#}"));
+        let choices = match &self.mode {
+            Mode::Chosen => {
+                run("udevadm", &["settle", "--timeout=15"], None)?;
+                choose::choices()?
+            }
+            Mode::Rehearsal { boot } => Choices {
+                offered: vec![candidate(boot)?],
+                refused: Vec::new(),
+                start_known: true,
+            },
+        };
+        let needs_nvidia = packages::needs_nvidia(Path::new("/sys/bus/pci/devices"))?;
+        Ok(Discovered {
+            secure_boot_error,
+            choices,
+            needs_nvidia,
+        })
+    }
+
+    fn check_locale_exists(&self, settings: &Settings) -> Result<()> {
+        settings.check_locale_exists(Path::new("/usr/share/i18n/locales"))
+    }
+
+    fn check_packages(&self, folders: &Folders, names: &[&str]) -> Result<()> {
+        folders.check(names)
+    }
+
+    fn execute(&mut self, plan: &Plan, password: &[u8], journal: &mut Journal) -> Result<Executed> {
+        // Files made here and by every tool get their ordinary permissions,
+        // however the installer was started.
+        unsafe { libc::umask(0o022) };
+        let target = match &self.mode {
+            Mode::Chosen => Target::Chosen(&plan.identity),
+            Mode::Rehearsal { boot } => Target::Rehearsal { boot },
+        };
+        let job = Job {
+            disk: &plan.disk,
+            target,
+            confirmation: "erase",
+            key: password,
+            tell: self.tell,
+            esp: plan.esp_uuid,
+            root: plan.root_uuid,
+            slots: plan.slots.clone(),
+        };
+        let what = What {
+            password,
+            plan,
+            tell: self.tell,
+        };
+        let installed = step(job, &mut |_| Ok(()), journal, |disk, made, journal| {
+            build(disk, made, &what, journal)
+        })?;
+        Ok(Executed {
+            esp: installed.esp,
+            root: installed.root,
+            recovery_key: installed.recovery_key,
+            startup_checked: true,
+            sign_in_checked: true,
+            flushed: true,
+        })
+    }
+
+    fn verify(
+        &mut self,
+        plan: &Plan,
+        executed: Executed,
+        journal: &mut Journal,
+    ) -> Result<Installed> {
+        let map = format!("tenrin-{}", executed.root);
+        let raw_mount = format!("/run/{map}");
+        let sys_mount = format!("/run/{map}-system");
+        ensure!(
+            !mapped(&map)? && !mounted(&raw_mount)? && !mounted(&sys_mount)?,
+            "Installer mapping or mount remained open after clean-up"
+        );
+        journal.step(
+            Phase::Verify,
+            "verify-cleanup",
+            Outcome::Ok,
+            Some(&plan.identity),
+            None,
+        );
+        Ok(Installed {
+            esp: executed.esp,
+            root: executed.root,
+            recovery_key: executed.recovery_key,
+        })
+    }
 }
 
 /// What goes on the disk.
 struct What<'a> {
     password: &'a [u8],
-    settings: &'a Settings,
-    folders: &'a Folders,
-    names: &'a [&'a str],
+    plan: &'a Plan,
     tell: Tell<'a>,
 }
 
-fn build(disk: Open, made: &mut Vec<Made>, what: &What) -> Result<()> {
-    let settings = what.settings;
+fn build(disk: Open, made: &mut Vec<Made>, what: &What, journal: &mut Journal) -> Result<()> {
+    let plan = what.plan;
+    let settings = &plan.settings;
+    let disk_id = Some(&plan.identity);
     let tell = |stage| (what.tell)(Progress::at(stage));
     let volume = format!("/dev/mapper/{}", disk.map);
     let ids = Ids {
@@ -118,38 +246,59 @@ fn build(disk: Open, made: &mut Vec<Made>, what: &What) -> Result<()> {
         esp: id(&disk.esp.path)?,
         // Never the live system's: start-up entries are named by it, and no two
         // computers may share one.
-        machine: Uuid::new_v4().simple().to_string(),
+        machine: plan.machine_id.clone(),
     };
     let new = System {
         root: format!("/run/{}-system", disk.map),
     };
+    journal.step(Phase::Execute, "mount", Outcome::Started, disk_id, None);
     new.mount(disk, &volume, made)
         .context("Could not open the new system's folders")?;
+    journal.step(Phase::Execute, "mount", Outcome::Ok, disk_id, None);
     // Opened before anything is written, so that they hear of every write that
     // fails. Closed again on the way out, before clean-up.
     let written = [new.path(""), new.path("boot")].map(fs::File::open);
     new.write_before(&ids, settings)
         .context("Could not write the first settings")?;
     tell(Stage::Packages);
-    new.install(what.folders, what.names, what.tell)
+    journal.step(Phase::Execute, "packages", Outcome::Started, disk_id, None);
+    new.install(&plan.folders, &plan.packages, what.tell)
         .context("Could not install the packages")?;
+    journal.step(Phase::Execute, "packages", Outcome::Ok, disk_id, None);
     tell(Stage::Settings);
+    journal.step(
+        Phase::Execute,
+        "check-startup",
+        Outcome::Started,
+        disk_id,
+        None,
+    );
     new.check_start_up(&ids)
         .context("The new disk would not start")?;
+    journal.step(Phase::Execute, "check-startup", Outcome::Ok, disk_id, None);
     new.write_after(&ids, settings)
         .context("Could not write the settings")?;
-    new.set_up_pacman(what.folders)
+    new.set_up_pacman(&plan.folders)
         .context("Could not set up software updates")?;
     tell(Stage::Account);
+    journal.step(
+        Phase::Execute,
+        "add-person",
+        Outcome::Started,
+        disk_id,
+        None,
+    );
     new.add_person(what.password, settings)
         .context("Could not add your account")?;
+    journal.step(Phase::Execute, "add-person", Outcome::Ok, disk_id, None);
     tell(Stage::Finish);
     new.set_up_sign_in(settings)?;
-    new.switch_on_services()
+    new.switch_on_services(&plan.services)
         .context("Could not switch on the services")?;
     for folder in written {
         finish_writing(&folder?).context("Could not finish writing to the disk")?;
     }
+    journal.step(Phase::Execute, "syncfs", Outcome::Ok, disk_id, None);
     Ok(())
 }
 
@@ -450,8 +599,8 @@ impl System {
         )
     }
 
-    fn switch_on_services(&self) -> Result<()> {
-        self.run(&[&["systemctl", "enable"], &SERVICES[..]].concat(), None)
+    fn switch_on_services(&self, services: &[&str]) -> Result<()> {
+        self.run(&[&["systemctl", "enable"], services].concat(), None)
     }
 }
 
