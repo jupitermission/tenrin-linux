@@ -7,9 +7,12 @@
 # nothing here starts again by itself.
 set -euo pipefail
 
-here=/usr/lib/tenrin-live
-state=/run/tenrin-live
-limit=120 # seconds for the desktop to appear; a slow USB stick takes a while
+here=${TENRIN_LIVE_DIR:-/usr/lib/tenrin-live}
+state=${TENRIN_LIVE_STATE:-/run/tenrin-live}
+cmdline=${TENRIN_LIVE_CMDLINE:-/proc/cmdline}
+dri_dir=${TENRIN_LIVE_DRI:-/dev/dri}
+limit=${TENRIN_LIVE_LIMIT:-120} # seconds for the desktop to appear; a slow USB stick takes a while
+graphics_wait=${TENRIN_LIVE_GRAPHICS_WAIT:-15}
 desktop=""
 
 # start-hyprland first: it starts Hyprland again whenever it stops.
@@ -25,7 +28,7 @@ stop_desktop() {
   wait "$desktop" 2>/dev/null || true
 }
 
-graphics() { compgen -G '/dev/dri/card*' >/dev/null; }
+graphics() { compgen -G "$dri_dir/card*" >/dev/null; }
 
 # Returns once the desktop has gone, having said why.
 try_desktop() {
@@ -34,11 +37,11 @@ try_desktop() {
     echo "The desktop has closed."
     return
   fi
-  if grep -qw nomodeset /proc/cmdline; then
+  if grep -qw nomodeset "$cmdline"; then
     echo "Safe graphics: the installer opens here, as text."
     return
   fi
-  end=$((SECONDS + 15))
+  end=$((SECONDS + graphics_wait))
   until graphics; do
     if ((SECONDS >= end)); then
       echo "No graphics Tenrin can use were found, so the installer opens here, as text."

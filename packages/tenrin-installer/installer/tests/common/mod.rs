@@ -48,7 +48,11 @@ fn settings(far: &OwnedFd) -> Settings {
 
 impl Terminal {
     pub fn run(args: &[&str], columns: usize, rows: usize) -> Self {
-        Self::start(None, args, columns, rows)
+        Self::start(None, "foot", args, columns, rows)
+    }
+
+    pub fn run_with_term(term: &str, args: &[&str], columns: usize, rows: usize) -> Self {
+        Self::start(None, term, args, columns, rows)
     }
 
     /// Runs it with a made-up file laid over a real one, such as a firmware
@@ -75,10 +79,22 @@ impl Terminal {
         let fake = std::env::temp_dir().join(format!("tenrin-fake-{}", std::process::id()));
         std::fs::write(&fake, contents).unwrap();
         let fake = fake.to_str().unwrap().to_owned();
-        Some(Self::start(Some((&fake, file)), args, columns, rows))
+        Some(Self::start(
+            Some((&fake, file)),
+            "foot",
+            args,
+            columns,
+            rows,
+        ))
     }
 
-    fn start(fake: Option<(&str, &str)>, args: &[&str], columns: usize, rows: usize) -> Self {
+    fn start(
+        fake: Option<(&str, &str)>,
+        term: &str,
+        args: &[&str],
+        columns: usize,
+        rows: usize,
+    ) -> Self {
         let (mut near, mut far) = (0, 0);
         let made = unsafe {
             libc::openpty(
@@ -108,7 +124,7 @@ impl Terminal {
             .args(args)
             // Nothing of the person running the test, their desktop above all.
             .env_clear()
-            .env("TERM", "foot")
+            .env("TERM", term)
             .current_dir("/")
             .stdin(end())
             .stdout(end())

@@ -173,6 +173,7 @@ inside() {
   check time-zone "/work/tests/time-zone-test.sh"
   check bash-cd "/work/tests/bash-cd-test.sh"
   check installer-tidy "/work/tests/installer-tidy-test.sh"
+  check text-fallback "/work/tests/text-fallback-test.sh"
   # tenrin-desktop, built without its dependencies (-d; the full clean build
   # is tools/build-repo.sh), then a look inside it, and namcap.
   local desktop=/work/packages/tenrin-desktop

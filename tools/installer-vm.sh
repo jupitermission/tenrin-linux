@@ -24,14 +24,15 @@ vm="${VM_DIR:-$HOME/VMs/tenrin}"
 base=${INSTALLER_VM_BASE:-$vm/installer-base}
 mem=${INSTALLER_VM_MEM:-4G}
 [[ ${1:-} == /* && -f $1 && $# -le 2 ]] || {
-  echo "usage: $0 /absolute/path/to/rehearsal [all|blank|failure|missing|duplicate|system|everything]" >&2
+  echo "usage: $0 /absolute/path/to/rehearsal [all|blank|failure|interruptions|fail-partition|fail-esp|fail-luks|fail-recovery|missing|duplicate|system|everything]" >&2
   echo "       INSTALLER_ISO=/absolute/path/to/tenrin.iso $0 live [blank|nvme|used|text|all]" >&2
   exit 2
 }
 case ${2:-all} in
-  all) cases=(missing duplicate failure blank) ;;
-  everything) cases=(missing duplicate failure blank system) ;;
-  missing|duplicate|failure|blank|system) cases=("$2") ;;
+  all) cases=(missing duplicate fail-partition fail-esp fail-luks fail-recovery failure blank) ;;
+  interruptions) cases=(fail-partition fail-esp fail-luks fail-recovery failure) ;;
+  everything) cases=(missing duplicate fail-partition fail-esp fail-luks fail-recovery failure blank system) ;;
+  missing|duplicate|fail-partition|fail-esp|fail-luks|fail-recovery|failure|blank|system) cases=("$2") ;;
   *) exit 2 ;;
 esac
 [[ $mem =~ ^[1-9][0-9]*[MG]$ ]] || { echo "INSTALLER_VM_MEM must look like 4G or 3072M" >&2; exit 2; }
@@ -132,11 +133,26 @@ for offset in 0 $((16 << 30)) $(((32 << 30) - (16 << 20))); do
   dd if="$out/pattern" of="$out/keep.raw" bs=1M seek="$offset" oflag=seek_bytes conv=notrunc status=none
 done
 cp --reflink=auto "$out/keep.raw" "$out/keep-original.raw"
-# Compares every byte of both disks, as a checksum would, but without reading
-# through the empty stretches.
+bystander_checksum() {
+  {
+    dd if="$out/keep.raw" bs=1M count=16 status=none
+    dd if="$out/keep.raw" bs=1M skip=16384 count=16 status=none
+    dd if="$out/keep.raw" bs=1M skip=32752 count=16 status=none
+  } | sha256sum | awk '{print $1}'
+}
+bystander_sha=$(bystander_checksum)
+echo "bystander sha256: $bystander_sha"
+# Compares every byte of both disks AND re-verifies the explicit SHA-256
+# checksum of the bystander disk's data regions before and after each case.
 check_bystander() {
   qemu-img compare -f raw -F raw "$out/keep-original.raw" "$out/keep.raw" || {
     echo "The bystander disk changed or could not be compared ($1)" >&2
+    exit 1
+  }
+  local now_sha
+  now_sha=$(bystander_checksum)
+  [[ $now_sha == "$bystander_sha" ]] || {
+    echo "The bystander disk checksum changed ($1): expected $bystander_sha, got $now_sha" >&2
     exit 1
   }
 }
@@ -148,7 +164,7 @@ for mode in "${cases[@]}"; do
   case $mode in
     missing) target='virtio-blk-pci,drive=target' ;;
     duplicate) target='virtio-blk-pci,drive=target,serial=tenrin-boot-01' ;;
-    blank|failure|system) target='scsi-hd,bus=scsi.0,drive=target,product=QEMU HARDDISK,serial=tenrin-blank-02' ;;
+    blank|failure|fail-partition|fail-esp|fail-luks|fail-recovery|system) target='scsi-hd,bus=scsi.0,drive=target,product=QEMU HARDDISK,serial=tenrin-blank-02' ;;
   esac
   log="$out/$mode.log"
   size=32G
@@ -184,6 +200,10 @@ for mode in "${cases[@]}"; do
     -serial "file:$log" || rc=$?
   cat "$log"
   check_bystander "after $mode"
+  if grep -Eq 'tenrin-secret-|[a-z]{8}(-[a-z]{8}){7}' "$log"; then
+    echo "A secret or recovery key appeared in $log" >&2
+    exit 1
+  fi
   (( rc == 0 )) || exit "$rc"
   grep -F "test result: ok. 1 passed; 0 failed;" "$log"
   tr -d '\r' < "$log" | grep -Fx "TENRIN-VM-$mode-PASS"

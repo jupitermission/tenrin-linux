@@ -45,7 +45,7 @@ Build on the existing Rust `tenrin-installer` crate rather than throwing it away
 
 - [x] **Typed installer state machine:** refactor `tenrin-installer` into clean `Discover → Answers → Plan (pure, no writes) → Validate → Confirm (exact disk model, serial and size) → Preflight Revalidate → Execute → Verify` phases with a durable non-secret install journal and mechanical fake-backend dry runs
 - [x] **LUKS2 control module:** narrow Rust wrapper over `cryptsetup` and `systemd-cryptenroll` owning device inspection, LUKS2 provisioning, unlock/close, recovery-key enrolment, key rotation (verify new keyslot before removing old) and USB repair. Keep passphrases and recovery keys in non-logged, zeroed secret types
-- [ ] **Failure and safety rehearsals:** test on disposable encrypted VM disks alongside an untouched bystander disk (verified by checksum before and after), simulate interruption after each irreversible phase, verify wrong/cancelled passwords, text fallback and zero secrets in logs or process arguments
+- [x] **Failure and safety rehearsals:** test on disposable encrypted VM disks alongside an untouched bystander disk (verified by checksum before and after), simulate interruption after each irreversible phase, verify wrong/cancelled passwords, text fallback and zero secrets in logs or process arguments
 - [ ] **Live ISO cutover:** switch the live ISO to the hardened installer only after fresh-install, older-install recovery and bystander-disk checks pass
 
 **Gate:** Fresh install, old encrypted install recovery, recovery-key unlock, key rotation and bystander-disk integrity all pass in the VM with no secret leaks.

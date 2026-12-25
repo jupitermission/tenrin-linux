@@ -4,7 +4,7 @@ set -euo pipefail
 export PATH=/usr/bin LC_ALL=C
 [[ $EUID == 0 && $(cat /sys/class/dmi/id/product_name) == tenrin-disk-test ]]
 case ${1:-blank} in
-  blank|failure|duplicate|missing) test=disk_rehearsal ;;
+  blank|failure|fail-partition|fail-esp|fail-luks|fail-recovery|duplicate|missing) test=disk_rehearsal ;;
   system) test=system_install ;;
   *) exit 2 ;;
 esac
@@ -65,6 +65,12 @@ after=$(boot_state)
 echo "start-up disk before: $before"
 echo "start-up disk after:  $after"
 [[ $before == "$after" ]] || { echo "The start-up disk changed"; exit 1; }
+if [[ -f /run/rehearsal-journal.jsonl ]]; then
+  if grep -Eq 'tenrin-secret-|[a-z]{8}(-[a-z]{8}){7}' /run/rehearsal-journal.jsonl; then
+    echo "A secret or recovery key appeared in /run/rehearsal-journal.jsonl"
+    exit 1
+  fi
+fi
 (( rc == 0 )) || exit "$rc"
 
 if [[ $test == system_install ]]; then
