@@ -22,6 +22,7 @@ mod guard;
 pub mod journal;
 #[cfg(not(feature = "rehearsal-hooks"))]
 mod live;
+pub mod luks;
 pub mod machine;
 mod packages;
 #[cfg(feature = "rehearsal-hooks")]
@@ -730,7 +731,7 @@ fn mounted(dir: &str) -> Result<bool> {
 fn remove(made: &Made) -> Result<()> {
     match made {
         Made::Mount(dir) if mounted(dir)? => run("umount", &[dir], None),
-        Made::Mapping(name) if mapped(name)? => run("cryptsetup", &["close", name], None),
+        Made::Mapping(name) if mapped(name)? => luks::LuksControl::system_logging().close(name),
         Made::Folder(dir) => fs::remove_dir(dir).with_context(|| format!("Could not remove {dir}")),
         Made::Mount(_) | Made::Mapping(_) => Ok(()),
     }
@@ -772,18 +773,21 @@ fn clean_up(
 
 fn fill(root: &Part, map: &str, key: &[u8], made: &mut Vec<Made>, watch: Watch) -> Result<()> {
     made.push(Made::Mapping(map.into()));
-    run(
-        "cryptsetup",
-        &["open", "--key-file", "-", &root.path, map],
-        Some(key),
+    let pass = luks::Passphrase::from_bytes(key)?;
+    let volume = luks::LuksControl::system_logging().open(
+        Path::new(&root.path),
+        map,
+        luks::UnlockKey::Passphrase(&pass),
+        luks::OpenOptions::default(),
     )?;
+    drop(pass);
     let on_top = holders(&root.device)?;
     ensure!(
         on_top.len() == 1
             && fs::read_to_string(format!("/sys/class/block/{}/dm/name", on_top[0]))?.trim() == map,
         "The encrypted volume is not on the new partition"
     );
-    let path = format!("/dev/mapper/{map}");
+    let path = volume.path().to_string_lossy().into_owned();
     run("mkfs.btrfs", &[&path], None)?;
     let dir = format!("/run/{map}");
     // Noted only once made: a folder that was already there is not ours.
@@ -804,74 +808,7 @@ fn fill(root: &Part, map: &str, key: &[u8], made: &mut Vec<Made>, watch: Watch) 
 /// Checks that bytes look like a recovery key from `systemd-cryptenroll`:
 /// eight groups of eight lowercase ASCII letters separated by `-` (71 bytes).
 pub(crate) fn is_recovery_key(bytes: &[u8]) -> bool {
-    bytes.len() == 71
-        && bytes.split(|&b| b == b'-').count() == 8
-        && bytes
-            .split(|&b| b == b'-')
-            .all(|g| g.len() == 8 && g.iter().all(u8::is_ascii_lowercase))
-}
-
-/// Enrols a LUKS2 recovery key using `systemd-cryptenroll --recovery-key`.
-/// The unlock key arrives on stdin; stdout (the recovery key itself) is read
-/// straight into wiped memory and never reaches the install log.
-fn enrol_recovery_key(device: &str, key: &[u8]) -> Result<Secret> {
-    let mut c = command(
-        "systemd-cryptenroll",
-        &["--unlock-key-file=/dev/stdin", "--recovery-key", device],
-    );
-    c.stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = c.spawn().context("Could not start systemd-cryptenroll")?;
-    let (out, err) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-    let (status, sent, secret, said) = std::thread::scope(|scope| {
-        let secret = scope.spawn(move || Secret::read_trimmed(&mut { out }));
-        let said = scope.spawn(move || {
-            // Copy non-secret progress lines to the log, never anything shaped
-            // like a recovery key.
-            let mut lines = std::collections::VecDeque::new();
-            let mut reader = BufReader::new(err);
-            let mut buf = vec![];
-            while reader.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
-                let text = String::from_utf8_lossy(&buf);
-                let trimmed = text.trim();
-                if !trimmed
-                    .split_whitespace()
-                    .any(|w| is_recovery_key(w.as_bytes()))
-                {
-                    let _ = std::io::stderr().write_all(&buf);
-                    if !trimmed.is_empty() {
-                        lines.push_back(trimmed.chars().take(200).collect::<String>());
-                        if lines.len() > 3 {
-                            lines.pop_front();
-                        }
-                    }
-                }
-                buf.clear();
-            }
-            Vec::from(lines).join("; ")
-        });
-        let sent = child.stdin.take().unwrap().write_all(key);
-        let status = child.wait();
-        let secret = secret
-            .join()
-            .map_err(|_| anyhow!("Could not read the recovery key"))
-            .and_then(|r| r);
-        (status, sent, secret, said.join().unwrap_or_default())
-    });
-    let said = if said.is_empty() {
-        said
-    } else {
-        format!(": {said}")
-    };
-    ensure!(status?.success(), "systemd-cryptenroll failed{said}");
-    sent?;
-    let secret = secret?;
-    ensure!(
-        is_recovery_key(secret.bytes()),
-        "systemd-cryptenroll did not print a recovery key"
-    );
-    Ok(secret)
+    luks::RecoveryKey::is_valid_format(bytes)
 }
 
 /// VM harness only. Caller owns and clears the passphrase buffer, and calls
@@ -1001,6 +938,8 @@ fn step(
     let mut esp_claim = Some(claim(&held.esp.path, &held.esp.device)?);
     held.check()?;
     drop(root_claim);
+    let mut luks = luks::LuksControl::system_logging();
+    let pass = luks::Passphrase::from_bytes(key)?;
     journal.step(
         journal::Phase::Execute,
         "luks-format",
@@ -1008,19 +947,7 @@ fn step(
         id.as_ref(),
         None,
     );
-    run(
-        "cryptsetup",
-        &[
-            "luksFormat",
-            "--batch-mode",
-            "--type",
-            "luks2",
-            "--key-file",
-            "-",
-            &held.root.path,
-        ],
-        Some(key),
-    )?;
+    luks.format(Path::new(&held.root.path), &pass)?;
     journal.step(
         journal::Phase::Execute,
         "luks-format",
@@ -1035,7 +962,13 @@ fn step(
         id.as_ref(),
         None,
     );
-    let recovery_key = enrol_recovery_key(&held.root.path, key)?;
+    let recovery_key = luks
+        .enrol_recovery_key(
+            Path::new(&held.root.path),
+            luks::UnlockKey::Passphrase(&pass),
+        )?
+        .into_secret();
+    drop(pass);
     journal.step(
         journal::Phase::Execute,
         "recovery-key",

@@ -8,9 +8,11 @@
 //! or logged, and any mount or LUKS mapping opened here is always cleaned up.
 
 use crate::{
-    clean_up, command, devices, finish, no_crash_dumps, remove, run,
+    clean_up, command, devices, finish,
+    luks::{repair_targets, LuksControl},
+    no_crash_dumps, remove, run,
     settings::{wipe, Secret, LONGEST},
-    Disk, Made,
+    Made,
 };
 use anyhow::{bail, ensure, Context, Result};
 use std::{
@@ -19,7 +21,7 @@ use std::{
     os::fd::AsRawFd,
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Command,
 };
 use uuid::Uuid;
 
@@ -66,60 +68,6 @@ fn parse_args(args: &[&str]) -> Result<Args, String> {
         }
     }
     Ok(out)
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Candidate {
-    path: String,
-    label: String,
-    locked: bool,
-}
-
-/// Flattens the lsblk tree into unlocked Btrfs crypt mappings and locked LUKS
-/// partitions that could hold a Tenrin install.
-fn candidates_from(disks: &[Disk]) -> Vec<Candidate> {
-    fn walk(disk: &Disk, parent_model: Option<&str>, out: &mut Vec<Candidate>) {
-        let model = disk
-            .model
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .or(parent_model);
-        let size = format_size(disk.size);
-        if disk.kind == "crypt" && disk.fstype.as_deref() == Some("btrfs") {
-            let extra = model.map(|m| format!(" on {m}")).unwrap_or_default();
-            out.push(Candidate {
-                path: disk.path.clone(),
-                label: format!("{} ({size}{extra}, unlocked)", disk.path),
-                locked: false,
-            });
-        } else if disk.fstype.as_deref() == Some("crypto_LUKS") && disk.children.is_empty() {
-            let extra = model.map(|m| format!(" on {m}")).unwrap_or_default();
-            out.push(Candidate {
-                path: disk.path.clone(),
-                label: format!("{} ({size}{extra}, locked LUKS)", disk.path),
-                locked: true,
-            });
-        }
-        for child in &disk.children {
-            walk(child, model, out);
-        }
-    }
-    let mut out = Vec::new();
-    for disk in disks {
-        walk(disk, None, &mut out);
-    }
-    out
-}
-
-fn format_size(bytes: u64) -> String {
-    const GB: u64 = 1_000_000_000;
-    const MB: u64 = 1_000_000;
-    if bytes >= GB {
-        format!("{} GB", (bytes + GB / 2) / GB)
-    } else {
-        format!("{} MB", (bytes + MB / 2) / MB)
-    }
 }
 
 /// Human login accounts in `/etc/passwd` (UID >= 1000, not `nobody`, real shell).
@@ -242,15 +190,10 @@ fn prompt_line(prompt: &str) -> Result<String> {
 fn choose_device(explicit: Option<&Path>) -> Result<(PathBuf, bool)> {
     if let Some(path) = explicit {
         ensure!(path.exists(), "Device {} does not exist.", path.display());
-        let is_luks = command("cryptsetup", &["isLuks"])
-            .arg(path)
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success());
+        let is_luks = LuksControl::system().is_luks2(path)?;
         return Ok((path.to_path_buf(), is_luks));
     }
-    let found = candidates_from(&devices()?);
+    let found = repair_targets(&devices()?);
     if found.is_empty() {
         bail!(
             "No unlocked Tenrin volume or locked LUKS partition was found.\n\
@@ -356,14 +299,10 @@ fn execute(args: Args) -> Result<()> {
                 device.display()
             );
             made.push(Made::Mapping(map.clone()));
-            let status = Command::new("/usr/bin/cryptsetup")
-                .arg("open")
-                .arg(&device)
-                .arg(&map)
-                .status()
-                .context("Could not start cryptsetup")?;
-            ensure!(status.success(), "Could not unlock {}.", device.display());
-            PathBuf::from(format!("/dev/mapper/{map}"))
+            LuksControl::system()
+                .repair_open_interactive(&device, &map)?
+                .path()
+                .to_path_buf()
         } else {
             device.clone()
         };
@@ -496,6 +435,7 @@ locked:x:1002:1002::/home/locked:/usr/bin/false
 
     #[test]
     fn finds_unlocked_and_locked_luks_candidates() {
+        use crate::Disk;
         let unlocked_map = Disk {
             path: "/dev/mapper/cryptroot".into(),
             kind: "crypt".into(),
@@ -532,7 +472,7 @@ locked:x:1002:1002::/home/locked:/usr/bin/false
             children: vec![locked_part],
             ..Disk::default()
         };
-        let found = candidates_from(&[nvme, sda]);
+        let found = repair_targets(&[nvme, sda]);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].path, "/dev/mapper/cryptroot");
         assert!(!found[0].locked);

@@ -7,7 +7,7 @@
 
 pkgname=tenrin-installer
 pkgver=0.1.0
-pkgrel=19
+pkgrel=20
 pkgdesc="The installer on the live stick of Tenrin Linux, an Arch-based distribution"
 arch=('x86_64')
 url="https://github.com/jupitermission/tenrin-linux"
