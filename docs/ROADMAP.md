@@ -6,7 +6,7 @@ The only plan for Tenrin Linux: a Rust-first, Arch-based Linux distribution for 
 
 Tenrin builds its own Rust shell, theme engine, installer and encryption control, CLI and first-party apps on top of Arch Linux, the Linux kernel and proven open-source software — moving the desktop compositor to **Niri** (Rust + Smithay) once verified in the VM. Independent Jupiter Mission projects develop alongside Tenrin and integrate optionally when ready, never holding back the core OS.
 
-These are plans, not promises. They can change, and there are no dates. Tick a box only after the relevant checks (including the VM where needed) pass. Done work stays in git and pull requests; engineering rules live in [`AGENTS.md`](../AGENTS.md). Earlier work isn't public.
+These are plans, not promises. They can change, and there are no dates. Tick a box only after the relevant checks (including the VM where needed) pass. Done work stays in git and pull requests; engineering rules live in [`AGENTS.md`](../AGENTS.md). Earlier pre-public history is not in this repository.
 
 ---
 
@@ -19,7 +19,7 @@ Land the current update cleanly, fix data-safety and lock bugs, capture the base
 - [x] **Matte Black default theme:** amber on black with Tenrin's own light greys for text, no bar outline, amber active-workspace marker, replacing Astronaut while keeping any theme or wallpaper a user chose
 - [x] **One start-up program from password to desktop:** keep the name and tagline steady from disk unlock to desktop fade-in, with no black gap or text flash; credit any reused code in `NOTICE`
 - [x] **Current desktop fixes:** Radio equaliser and window drag (plus dragging tiled windows without jumping), outline emblem in About, dim inactive Caffeine cup, safe 5-second app-close guard on shutdown/restart/power button, clean sign-out/sign-in, and upgrade migration for older Tenrin installs
-- [x] **Full checks & benchmark baseline:** `tests/container-check.sh` and `tools/vm-local.sh` (193 passed, 0 failed) pass together on `f193b03`; Stage 1 baseline recorded (VM: ~6.3 s kernel-to-desktop, 1009 MiB idle RAM, 0.65% idle CPU, Command Bar 26.6 ms warm / 152.6 ms cold; ThinkPad T490s: ~6.2 s unlock-to-desktop, ~461 MiB core desktop RSS; ISO size to be added on the next ISO build)
+- [x] **Full checks & benchmark baseline:** `tests/container-check.sh` and `tools/vm-local.sh` (193 passed, 0 failed) pass together on the initial public baseline; Stage 1 baseline recorded (VM: ~6.3 s kernel-to-desktop, 1009 MiB idle RAM, 0.65% idle CPU, Command Bar 26.6 ms warm / 152.6 ms cold; ThinkPad T490s: ~6.2 s unlock-to-desktop, ~461 MiB core desktop RSS; ISO size to be added on the next ISO build)
 
 ### Safety fixes before the rewrite
 
@@ -32,7 +32,7 @@ Land the current update cleanly, fix data-safety and lock bugs, capture the base
 
 ### Going public on GitHub
 
-- [x] Maintainer says yes to flip `jupitermission/tenrin-linux` public (labelled clearly as the working baseline while the Rust tracks build in the open)
+- [x] Repository opened on GitHub (`jupitermission/tenrin-linux`, labelled clearly as the working baseline while the Rust tracks build in the open)
 - [ ] Straight after going public, upload the link preview picture (`assets/identity/link-preview.svg`, rendered as PNG) in repository settings; GitHub doesn't offer this while the repository is private
 
 **Gate:** Encrypted install, updates, cancelled updates, interrupted-update recovery, lock/suspend and baseline measurements all pass in the VM. Noctalia-only feature work stops here.
@@ -125,9 +125,9 @@ Move from Hyprland to **Niri** (Rust + Smithay) as the default compositor, then 
 
 - [ ] **Niri adapter & Tenrin defaults:** implement `NiriAdapter` for Tenrin Shell using Niri's JSON IPC and event stream; ship layered Niri defaults (`/usr/share/tenrin/defaults/niri/`, migrated defaults, untouched `custom.*`) matching Tenrin shortcuts, square corners, 1 px active accent border, built-in **Window Overview**, display settings and safe **undo-close** (`Super + W` hide / `Super + Z` restore, ~30 s timeout, never hiding active mic/camera windows)
 - [ ] **Security, portals and X11 parity:** verify `ext-session-lock-v1` (fail-closed, locked across output hotplug, zero input/capture leaks), `xwayland-satellite` for X11 apps, Flea file picker and PipeWire screen-sharing/screenshot portals, IME and clipboard/drag-and-drop
-- [ ] **Reversible cutover (Hyprland → Niri):** keep Hyprland as an independent fallback session until every check passes; give existing users a clear migration report for custom Hyprland rules without modifying Layer 3; test on VM (including two screens) **and** real laptop before making Niri default and retiring custom `tenrin-hyprland`/`tenrin-aquamarine` packages
+- [ ] **Reversible cutover (Hyprland → Niri):** keep Hyprland as an independent fallback session until every check passes; give existing users a clear migration report for custom Hyprland rules without modifying Layer 3; test on VM (including two screens) **and** real hardware before making Niri default and retiring custom `tenrin-hyprland`/`tenrin-aquamarine` packages
 - [ ] **Rust boot renderer:** port `tenrin-unlock`, `tenrin-cover`, `tenrin-signin-screen` and shutdown visuals from C (`tenrin-plymouth`) to Rust, preserving `systemd`/cryptsetup/greetd/PAM authority, safe password clearing, emergency text fallback, real readiness signals and boot timing tests on disposable encrypted VM disks
-- [ ] **Performance pass:** compare boot time (aim ≤ 20 s from unlock to ready desktop), idle RAM (well below Phase 1's ~1.15 GiB baseline), idle CPU wakeups and app launch latency against the Stage 1 baseline on VM and real hardware
+- [ ] **Performance pass:** compare boot time (aim ≤ 20 s from unlock to ready desktop), idle RAM (below the Stage 1 baseline of ~1 GiB in the VM and ~461 MiB core desktop RSS on hardware), idle CPU wakeups and app launch latency against the Stage 1 baseline on VM and real hardware
 
 **Gate:** Desktop boots and runs end-to-end on Niri + Tenrin Shell + Rust apps + Rust boot/installer with verified lock, capture, portals, multi-monitor, sleep/wake and reversible fallback.
 

@@ -6,7 +6,7 @@ Each icon draws in `currentColor`; Tenrin's apps give it the colour for its role
 
 | File | Lucide name | Used for |
 | --- | --- | --- |
-| `circle-exclamation-point.svg` | circle-exclamation-point (alias circle-alert) | the error symbol (Search, the lock screen) |
+| `circle-exclamation-point.svg` | circle-exclamation-point (alias circle-alert) | the error symbol (Command Bar, the lock screen) |
 | `lock.svg` | lock | the password field (the lock screen) |
 | `bluetooth.svg`, `bluetooth-connected.svg`, `bluetooth-off.svg` | the same names | Bluetooth on the bar: on, a device connected, off |
 | `wifi.svg`, `wifi-low.svg`, `wifi-zero.svg`, `wifi-off.svg` | the same names | Wi-Fi on the bar: strong, weaker, weakest or connecting, off or offline |
@@ -22,12 +22,12 @@ Each icon draws in `currentColor`; Tenrin's apps give it the colour for its role
 | `mic.svg`, `mic-off.svg` | the same names | the microphone on and muted, in the on-screen display |
 | `calendar.svg` | calendar | the clock's popup |
 | `chevron-left.svg`, `chevron-right.svg` | the same names | the previous and next month in the clock's popup |
-| `layout-grid.svg` | layout-grid | All apps, in the dock |
-| `app-window.svg` | app-window | An app in the dock with no icon of its own |
+| `layout-grid.svg` | layout-grid | grid / app launcher views |
+| `app-window.svg` | app-window | fallback icon for an app with no icon of its own |
 | `coffee.svg`, `sun-moon.svg`, `circle-dot.svg`, `refresh-cw.svg` | the same names | keep awake, night light, recording and updates |
 | `memory-stick.svg` | memory-stick | optional memory readout on the bar |
 | `bot.svg`, `plus.svg`, `terminal.svg`, `puzzle.svg`, `gamepad-2.svg` | the same names | AI agents on the bar and in its popup (icon, add `+`, sessions, Make tiles) |
-| `book-open.svg`, `contrast.svg`, `copy-check.svg`, `cpu.svg`, `droplet.svg`, `file-cog.svg`, `image.svg`, `info.svg`, `keyboard.svg`, `layout-dashboard.svg`, `log-out.svg`, `moon.svg`, `network.svg`, `package-minus.svg`, `package-plus.svg`, `palette.svg`, `power.svg`, `printer.svg`, `rotate-ccw.svg`, `rotate-ccw-clock.svg`, `settings.svg`, `stethoscope.svg`, `stretch-horizontal.svg`, `webcam.svg`, `wrench.svg` | the same names | the Tenrin menu’s sections and entries |
-| `house.svg`, `folder.svg`, `folder-open.svg`, `folder-plus.svg`, `download.svg`, `headphones.svg`, `film.svg`, `trash.svg`, `usb.svg`, `hard-drive.svg`, `search.svg`, `arrow-left.svg`, `arrow-up.svg`, `list.svg`, `triangle-exclamation-point.svg`, `circle-check.svg` | the same names | Files and the file picker: places, drives, the path bar, views and states |
+| `book-open.svg`, `contrast.svg`, `copy-check.svg`, `cpu.svg`, `droplet.svg`, `file-cog.svg`, `image.svg`, `info.svg`, `keyboard.svg`, `layout-dashboard.svg`, `log-out.svg`, `moon.svg`, `network.svg`, `package-minus.svg`, `package-plus.svg`, `palette.svg`, `power.svg`, `printer.svg`, `rotate-ccw.svg`, `rotate-ccw-clock.svg`, `settings.svg`, `stethoscope.svg`, `stretch-horizontal.svg`, `webcam.svg`, `wrench.svg` | the same names | Command Bar and desktop menu entries |
+| `house.svg`, `folder.svg`, `folder-open.svg`, `folder-plus.svg`, `download.svg`, `headphones.svg`, `film.svg`, `trash.svg`, `usb.svg`, `hard-drive.svg`, `search.svg`, `arrow-left.svg`, `arrow-up.svg`, `list.svg`, `triangle-exclamation-point.svg`, `circle-check.svg` | the same names | file views, drives, path bar and status states |
 | `radio.svg` | radio | a station in Radio's list |
-| `file.svg`, `file-text.svg`, `file-image.svg`, `file-music.svg`, `file-video-camera.svg`, `file-archive.svg`, `file-spreadsheet.svg`, `file-code.svg`, `file-terminal.svg`, `file-box.svg` | the same names | Files: the kind of each file |
+| `file.svg`, `file-text.svg`, `file-image.svg`, `file-music.svg`, `file-video-camera.svg`, `file-archive.svg`, `file-spreadsheet.svg`, `file-code.svg`, `file-terminal.svg`, `file-box.svg` | the same names | file kinds in Tenrin's apps |
