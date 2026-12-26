@@ -277,13 +277,6 @@ C.ApplicationWindow {
         background: Rectangle {
             radius: 0
             color: prow.down || prow.activeFocus ? T.Look.selection : "transparent"
-
-            Rectangle {
-                visible: prow.activeFocus
-                width: 2
-                height: parent.height
-                color: prow.danger ? T.Look.error : T.Look.focus
-            }
         }
     }
 

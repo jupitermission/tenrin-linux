@@ -272,14 +272,6 @@ Window {
                 color: rowRoot.selected ? Look.selection : "transparent"
             }
 
-            // 2 px active accent leading bar on the selected row.
-            Rectangle {
-                visible: rowRoot.selected
-                width: 2
-                height: parent.height
-                color: Look.focus
-            }
-
             // Leading monochrome Lucide icon, emoji glyph, or hex colour swatch.
             Item {
                 id: iconSlot

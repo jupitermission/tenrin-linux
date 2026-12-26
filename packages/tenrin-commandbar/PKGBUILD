@@ -8,7 +8,7 @@
 
 pkgname=tenrin-commandbar
 pkgver=0.1.0
-pkgrel=11
+pkgrel=12
 pkgdesc="Command Bar for Tenrin Linux, an Arch-based distribution: apps, commands, files, maths and conversions"
 arch=('x86_64')
 url="https://github.com/tenrinlinux/tenrin-linux"
