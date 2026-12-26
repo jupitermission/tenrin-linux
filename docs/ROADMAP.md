@@ -59,6 +59,7 @@ Short, measured prototypes before writing full shell or app code. Pick tools fro
 - [ ] **Reference study:** record pinned commits, licences and practical lessons in PRs from Omarchy (day-one workflow, keyboard defaults, themes, agent workflow), COSMIC (Rust desktop/UI architecture, layer-shell, theming, installer safety), AerynOS (Rust system-state and rollback patterns) and Niri (scrolling layout, protocols, portals)
 - [ ] **Dual-workload Rust UI toolkit spike:** prototype both **(a) a layer-shell bar + clock + workspaces + focus-safe popup** and **(b) a text-input, Unicode, IME (`fcitx5`) and accessibility pane** comparing candidate Rust stacks (Iced with `sctk`/layer-shell, GTK4-rs with `gtk4-layer-shell`, and raw SCTK as minimal baseline). Measure fractional scaling, multi-output hotplug, focus return, zero pointer warp, idle CPU/RAM and clean Arch packaging
 - [ ] **Throwaway-VM Niri check:** run upstream Arch **Niri** (`niri-wm/niri`, GPL-3.0) with Tenrin's scrolling-first layout, `tenrin-lock` (Hyprlock), `foot`, Flea, Chromium and screenshots/recording. Specifically verify:
+  - switch workspaces while the bar listens for events, then reconnect and check that the bar shows the active workspace
   - `xwayland-satellite` with representative X11 apps
   - portal routing (Flea file picker + screencast/screenshot over PipeWire without pulling extra desktop dependencies)
   - square corners, 1 px active accent border, and transparency/blur behaviour on the current Arch Niri release
