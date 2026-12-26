@@ -10,7 +10,7 @@
 
 pkgname=tenrin-desktop
 pkgver=0.1.0
-pkgrel=102
+pkgrel=103
 pkgdesc="The Tenrin Linux desktop, an Arch-based distribution: default configs and apps"
 arch=('any')
 url="https://github.com/tenrinlinux/tenrin-linux"
@@ -109,6 +109,8 @@ package() {
     "$top/assets/identity/orbit-ivory.svg"
   install -Dm0644 -t "$share/wallpapers/" "$top/assets/wallpapers/dark-waters.webp" \
     "$top/assets/wallpapers/ship-at-sea.jpg" "$top/assets/wallpapers/dot-hands.webp"
+  # Tenrin's themes, a folder each (`tenrin theme`).
+  cp -r --no-preserve=ownership "$top/assets/themes" "$share/themes"
   install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$top/assets/wallpapers/LICENSE.omarchy"
   install -Dm0644 -t "$share/noctalia-plugins/bar-toggles/" \
     "$here/noctalia-plugins/bar-toggles/plugin.toml" \

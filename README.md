@@ -82,6 +82,7 @@ It has also learned a lot from [Omarchy](https://github.com/omacom/omarchy), [CO
 | Battery details on the bar | [omarchy-battery-tooltip](https://github.com/28allday/omarchy-battery-tooltip) |
 | Sending files from the bar | [omasend-quattro](https://github.com/28allday/omasend-quattro) |
 | Matte Black, and more themes and wallpapers to come | [Omarchy](https://github.com/omacom/omarchy) |
+| Browsing themes in a carousel | [Omarchy](https://github.com/omacom/omarchy) |
 | One picker for themes and wallpapers | [vsHypr Theme Manager](https://github.com/victorsosaMx/vshypr-theme-manager) by Víctor Sosa |
 | Video wallpapers | [Motion-Wallpaper-Omarchy](https://github.com/28allday/Motion-Wallpaper-Omarchy) |
 | What's on the Wi-Fi | [omarchy-network-scan](https://github.com/28allday/omarchy-network-scan) |

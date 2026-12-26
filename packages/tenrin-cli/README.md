@@ -7,6 +7,7 @@ The Rust crate lives in `cli/`, so it never collides with makepkg's own `src/` a
 | Command | What it does |
 |---|---|
 | `tenrin text-size` | The text size in use; with 9, 10, 11, 12, 14, 16 or 20, or `bigger` or `smaller`, changes it everywhere. `--no-reload` records it only |
+| `tenrin theme list` / `check` / `preview` | Lists the themes (Tenrin's, and yours in `~/.config/tenrin/themes`), checks one has every colour, or writes the files it makes into a new folder. None of them changes the theme in use |
 | `tenrin reminder 30 minutes "Check the oven"` | A reminder in some minutes, hours, days or weeks; `tenrin reminder` lists them, numbered; `tenrin reminder cancel 1` (or `all`) |
 | `tenrin clipboard` | What you've copied, newest first (the last 500 texts and pictures); `copy`, `delete`, `clear`, `on`, `off` |
 | `tenrin radio` | Opens Radio; `play`, `pause`, `next`, `volume`, `status`, `list`, `add`, `remove` work its stations from the terminal |
@@ -24,7 +25,7 @@ The Rust crate lives in `cli/`, so it never collides with makepkg's own `src/` a
 
 Every command takes `--json`. Exit codes: 0 ok, 1 error, 2 usage.
 
-Theming and wallpapers are owned by Noctalia (`config/noctalia/00-tenrin.toml`, the Matte Black theme by default).
+The theme and wallpaper in use are set by Noctalia (`config/noctalia/00-tenrin.toml`, the Matte Black theme by default). Tenrin's own theme engine is in `crates/tenrin-theme`, with its themes in `assets/themes`; it isn't switched on yet.
 
 ## Where files go
 

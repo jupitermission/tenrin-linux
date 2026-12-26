@@ -76,6 +76,12 @@ must=(
   usr/share/tenrin/defaults/noctalia/templates/satty.toml
   usr/share/tenrin/defaults/noctalia/templates/satty.css
   usr/share/tenrin/defaults/noctalia/palettes/Matte-Black.json
+  usr/share/tenrin/defaults/noctalia/templates/foot.ini
+  usr/share/tenrin/defaults/noctalia/templates/btop.theme
+  usr/share/tenrin/defaults/noctalia/templates/gtk3.css
+  usr/share/tenrin/defaults/noctalia/templates/gtk4.css
+  usr/share/tenrin/defaults/noctalia/templates/qtct.conf
+  usr/share/tenrin/themes/matte-black/theme.toml
   usr/share/tenrin/wallpapers/dark-waters.webp
   usr/share/tenrin/wallpapers/ship-at-sea.jpg
   usr/share/tenrin/wallpapers/dot-hands.webp

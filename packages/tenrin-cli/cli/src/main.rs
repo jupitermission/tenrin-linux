@@ -16,6 +16,7 @@ mod restore;
 mod start_up;
 mod sys;
 mod text_size;
+mod theme;
 mod update;
 mod words;
 
@@ -77,6 +78,11 @@ enum Command {
         #[arg(long)]
         no_reload: bool,
     },
+    /// See the themes on this computer, check one, or try one out in a folder.
+    Theme {
+        #[command(subcommand)]
+        command: ThemeCommand,
+    },
     /// Show the scrolling layout, or stack/unstack the focused window.
     Layout {
         /// "stack" to stack/unstack the focused window; without it, prints "scrolling".
@@ -129,6 +135,25 @@ enum Command {
     Completions {
         /// The shell to print it for.
         shell: Shell,
+    },
+}
+
+#[derive(Subcommand)]
+enum ThemeCommand {
+    /// List the themes: Tenrin's, and yours in ~/.config/tenrin/themes.
+    List,
+    /// Check a theme has every colour, with nothing misspelt.
+    Check {
+        /// The theme's name, such as "Matte Black".
+        theme: String,
+    },
+    /// Write the files a theme makes into a new folder. Your settings and the
+    /// desktop stay as they are.
+    Preview {
+        /// The theme's name, such as "Matte Black".
+        theme: String,
+        /// A new or empty folder.
+        folder: std::path::PathBuf,
     },
 }
 
@@ -543,6 +568,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 println!("  Terminal windows opened from now on use it too.");
             }
         }
+        Command::Theme { command } => return theme::run(&paths, &command, json),
         Command::Layout { layout, workspace } => {
             let report = layout::run(&paths, layout, workspace)?;
             if json {

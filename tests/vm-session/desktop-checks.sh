@@ -184,6 +184,22 @@ check no-unrendered-placeholders bash -c '! grep -rq "{{colors\." \
   "$HOME/.local/share/tenrin/current/theme/satty.toml" \
   "$HOME/.local/share/tenrin/current/theme/satty.css"'
 
+# Tenrin's own engine makes the same files from its Matte Black, to the letter.
+check theme-list bash -c 'tenrin theme list | grep -qx "Matte Black"'
+check theme-check tenrin theme check matte-black
+engine="$(mktemp -d)"
+check theme-preview tenrin theme preview matte-black "$engine"
+engine_same() { # engine_same <its folder> <where the real ones are>
+  local f same=0
+  while IFS= read -r f; do
+    cmp "$1/$f" "$2/$f" || return 1
+    same=$((same + 1))
+  done < <(cd "$1" && find . -type f)
+  ((same > 0))
+}
+check theme-engine-config engine_same "$engine/config" "$HOME/.config"
+check theme-engine-data engine_same "$engine/data" "$HOME/.local/share"
+
 # Live theme switch: the Matte Black theme -> Nord -> the Matte Black theme propagates to all templates.
 tenrin_foot="$(sha256sum "$HOME/.config/foot/themes/noctalia" | awk '{print $1}')"
 tenrin_ui="$(sha256sum "$HOME/.local/share/tenrin/current/theme/tenrin-ui.json" | awk '{print $1}')"

@@ -71,6 +71,36 @@ impl Paths {
         self.data.join("current").join("theme")
     }
 
+    /// Tenrin's own themes, a folder each.
+    pub fn themes_dir(&self) -> PathBuf {
+        self.share.join("themes")
+    }
+
+    /// Themes you've added or made, a folder each: ~/.config/tenrin/themes
+    pub fn own_themes_dir(&self) -> PathBuf {
+        self.config.join("themes")
+    }
+
+    /// The templates a theme's colours go into, one for each app's file.
+    pub fn theme_templates_dir(&self) -> PathBuf {
+        self.share.join("defaults/noctalia/templates")
+    }
+
+    /// Tenrin's wallpapers.
+    pub fn wallpapers_dir(&self) -> PathBuf {
+        self.share.join("wallpapers")
+    }
+
+    /// Your own wallpapers: ~/Pictures/Wallpapers
+    pub fn pictures_dir(&self) -> PathBuf {
+        self.home.join("Pictures/Wallpapers")
+    }
+
+    /// The wallpaper in use, and the last one you had with each theme.
+    pub fn wallpapers_file(&self) -> PathBuf {
+        self.state.join("wallpapers.toml")
+    }
+
     /// foot's text-size override written by `tenrin text-size`.
     pub fn foot_text_size_file(&self) -> PathBuf {
         self.data.join("current").join("foot-text-size.ini")

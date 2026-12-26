@@ -317,7 +317,7 @@ as_user 'fc-match sans-serif; fc-match monospace; fc-match "JetBrains Mono"; fc-
 check font-sans-is-inter as_user 'fc-match sans-serif | grep -q Inter'
 check font-mono-is-jetbrains as_user 'fc-match monospace | grep -q "JetBrains Mono"'
 check font-no-departure as_user '! fc-list | grep -qi departure'
-check themes-gone bash -c '! pacman -Q tenrin-themes && ! pacman -Q tenrin-departure-mono && [[ ! -e /usr/share/tenrin/themes ]]'
+check themes-gone bash -c '! pacman -Q tenrin-themes && ! pacman -Q tenrin-departure-mono'
 check font-symbols as_user 'fc-list | grep -qi "Symbols Nerd Font"'
 # GPU detection: settings that end in "# ok" (env.lua needs it).
 as_user 'tenrin-gpu-detect --env' > "$out/gpu-env.txt" 2> "$out/gpu-env.err" || true

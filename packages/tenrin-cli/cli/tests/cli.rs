@@ -937,3 +937,84 @@ fn recovery_key_add_and_replace_work_on_throwaway_luks2_image() {
     assert_eq!(after_replace["has_recovery_key"], true);
     assert_eq!(after_replace["recovery_slots"].as_array().unwrap().len(), 1);
 }
+
+/// A made-up theme and two templates' worth of names, as they're installed.
+/// The real ones are tested in crates/tenrin-theme/tests/shipped.rs: this
+/// package's own build doesn't have them.
+fn add_theme(sb: &Sandbox) {
+    let mut text =
+        String::from("name = \"Made Up\"\nmode = \"dark\"\nwallpapers = [\"a.png\"]\n[colors]\n");
+    for name in tenrin_theme::theme::COLORS {
+        let dark = name.starts_with("surface")
+            || ["on_primary", "on_error", "primary_container"].contains(&name);
+        let hex = if dark { "#101010" } else { "#e0e0e0" };
+        text += &format!("{name} = \"{hex}\"\n");
+    }
+    text += "[terminal]\n";
+    for name in tenrin_theme::theme::TERMINAL {
+        let dark = ["background", "cursor_text", "selection_bg"].contains(&name);
+        let hex = if dark { "#101010" } else { "#e0e0e0" };
+        text += &format!("{name} = \"{hex}\"\n");
+    }
+    for section in ["normal", "bright"] {
+        text += &format!("[terminal.{section}]\n");
+        for name in tenrin_theme::theme::ANSI {
+            text += &format!("{name} = \"#808080\"\n");
+        }
+    }
+    let theme = sb.share().join("themes/made-up");
+    fs::create_dir_all(theme.join("wallpapers")).unwrap();
+    fs::write(theme.join("theme.toml"), text).unwrap();
+    fs::write(theme.join("wallpapers/a.png"), "a").unwrap();
+    let templates = sb.share().join("defaults/noctalia/templates");
+    fs::create_dir_all(&templates).unwrap();
+    for (template, _, _) in tenrin_theme::render::FILES {
+        fs::write(templates.join(template), "{{colors.primary.default.hex}}\n").unwrap();
+    }
+}
+
+#[test]
+fn themes_are_listed_and_checked() {
+    let sb = Sandbox::new();
+    let none = sb.json(&["theme", "list", "--json"]).1;
+    assert_eq!(none, serde_json::json!([]));
+    add_theme(&sb);
+    let own = sb.root.path().join("config/tenrin/themes/mine");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("theme.toml"), "name = \"Mine\"\n").unwrap();
+
+    let (ok, list) = sb.json(&["theme", "list", "--json"]);
+    assert!(ok);
+    assert_eq!(list[0]["name"], "Made Up");
+    assert_eq!(list[0]["accent"], "#e0e0e0");
+    assert_eq!(list[0]["palette"].as_array().unwrap().len(), 6);
+    assert_eq!(list[0]["wallpapers"].as_array().unwrap().len(), 1);
+    assert_eq!(list[1]["yours"], true);
+
+    assert!(sb.run(&["theme", "check", "Made Up"]).status.success());
+    let (ok, mine) = sb.json(&["theme", "check", "mine", "--json"]);
+    assert!(!ok);
+    assert!(mine["problems"].as_array().unwrap().len() > 1);
+    // A picture that's gone is a problem too.
+    fs::remove_file(sb.share().join("themes/made-up/wallpapers/a.png")).unwrap();
+    assert!(!sb.run(&["theme", "check", "made-up"]).status.success());
+    assert_eq!(sb.run(&["theme", "check", "nope"]).status.code(), Some(1));
+    assert_eq!(sb.run(&["theme"]).status.code(), Some(2));
+}
+
+#[test]
+fn a_theme_preview_never_replaces_anything() {
+    let sb = Sandbox::new();
+    add_theme(&sb);
+    let folder = sb.root.path().join("try");
+    let at = folder.to_str().unwrap();
+    let (ok, made) = sb.json(&["theme", "preview", "made-up", at, "--json"]);
+    assert!(ok);
+    assert_eq!(made["files"].as_array().unwrap().len(), 16);
+    let foot = folder.join("config/foot/themes/noctalia");
+    assert_eq!(fs::read_to_string(foot).unwrap(), "#e0e0e0\n");
+    // Nothing outside it, and never into a folder with something in it.
+    assert!(!sb.data().exists() && !sb.state().exists());
+    let again = sb.run(&["theme", "preview", "made-up", at]);
+    assert_eq!(again.status.code(), Some(1));
+}
