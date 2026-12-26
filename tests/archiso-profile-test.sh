@@ -110,13 +110,16 @@ for target in sleep suspend hibernate hybrid-sleep suspend-then-hibernate; do
   [[ $(readlink "$root/etc/systemd/system/$target.target") == /dev/null ]] || fail "$target isn't switched off"
 done
 live_noctalia=usr/lib/tenrin-live/noctalia.toml
-python3 - "$root/$live_noctalia" "$repo/config/noctalia/00-tenrin.toml" <<'PY' || fail "the live session would lock by itself"
+python3 - "$root/$live_noctalia" "$repo/config/noctalia/00-tenrin.toml" <<'PY' || fail "the live session would lock or auto-mount disks by itself"
 import sys, tomllib
 live, tenrin = (tomllib.load(open(path, "rb")) for path in sys.argv[1:])
 assert live["lockscreen"]["enabled"] is False
 # Every timed behaviour Tenrin has, so a new one can't be missed.
 for name in tenrin["idle"]["behavior"]:
     assert live["idle"]["behavior"][name]["enabled"] is False, name
+# Leave disks alone on the live stick: tenrin/drives auto-mounts USB volumes.
+assert "tenrin/drives" not in live["plugins"]["enabled"]
+assert "tenrin-drives" not in live["bar"]["default"]["end"]
 PY
 grep -qxE "C /home/live/.config/noctalia/99-custom.toml +0644 live live - /$live_noctalia" "$root/etc/tmpfiles.d/tenrin-live.conf" ||
   fail "the live user wouldn't get the settings that switch off locking"

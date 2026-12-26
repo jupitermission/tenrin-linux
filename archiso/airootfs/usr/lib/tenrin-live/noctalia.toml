@@ -18,3 +18,12 @@ enabled = false
 
 [idle.behavior.lock-and-suspend]
 enabled = false
+
+# Leave the computer's disks alone on the live stick: tenrin/drives auto-mounts
+# USB volumes, which would mark a target disk in use before the installer can
+# offer it. Wallhaven is also off on the offline live image.
+[plugins]
+enabled = [ "tenrin/bar-toggles", "tenrin/menus" ]
+
+[bar.default]
+end = [ "notifications", "battery", "brightness", "volume", "network", "bluetooth" ]

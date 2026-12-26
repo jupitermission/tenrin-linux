@@ -264,6 +264,7 @@ check_image() {
   found="$(xorriso -indev "$iso" -find /tenrin/packages -type f 2>/dev/null | grep -c "^'/")"
   size="$(stat -c %s "$iso")"
   expect "the installer is in the live system" test -x "$root/usr/bin/tenrin-installer"
+  expect "the password-reset recovery helper is in the live system" test -x "$root/usr/bin/tenrin-reset-password"
   expect "the live user is an ordinary one" grep -q '^live:[^:]*:1000:1000:' "$root/etc/passwd"
   expect "the live user has no password that works" no_password live
   expect "root has no password that works" no_password root
@@ -294,8 +295,9 @@ inside() {
   step downloads "set -e; say_downloads" || return 1
   # A full update first: installing archiso alone onto an older save point
   # would be a partial upgrade, which Arch doesn't support.
-  # --overwrite: see tests/vm-session/system.sh; only that save point needs it.
-  step tools "pacman -Syu --noconfirm --needed --disable-download-timeout --overwrite /usr/bin/voxtype archiso" || return 1
+  # --overwrite and --ask=4: see tests/vm-session/system.sh; only that save
+  # point needs them (voxtype file ownership and hyprland/aquamarine swap).
+  step tools "pacman -Syu --noconfirm --ask=4 --needed --disable-download-timeout --overwrite /usr/bin/voxtype archiso" || return 1
 
   # Trust Tenrin's key for this build only (the VM goes back to its save
   # point). From the repository's committed copy, so out/ can't vouch for

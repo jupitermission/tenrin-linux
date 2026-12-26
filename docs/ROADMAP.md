@@ -19,7 +19,7 @@ Land the current update cleanly, fix data-safety and lock bugs, capture the base
 - [x] **Matte Black default theme:** amber on black with Tenrin's own light greys for text, no bar outline, amber active-workspace marker, replacing Astronaut while keeping any theme or wallpaper a user chose
 - [x] **One start-up program from password to desktop:** keep the name and tagline steady from disk unlock to desktop fade-in, with no black gap or text flash; credit any reused code in `NOTICE`
 - [x] **Current desktop fixes:** Radio equaliser and window drag (plus dragging tiled windows without jumping), outline emblem in About, dim inactive Caffeine cup, safe 5-second app-close guard on shutdown/restart/power button, clean sign-out/sign-in, and upgrade migration for older Tenrin installs
-- [x] **Full checks & benchmark baseline:** `tests/container-check.sh` and `tools/vm-local.sh` (193 passed, 0 failed) pass together on the initial public baseline; Stage 1 baseline recorded (VM: ~6.3 s kernel-to-desktop, 1009 MiB idle RAM, 0.65% idle CPU, Command Bar 26.6 ms warm / 152.6 ms cold; ThinkPad T490s: ~6.2 s unlock-to-desktop, ~461 MiB core desktop RSS; ISO size to be added on the next ISO build)
+- [x] **Full checks & benchmark baseline:** `tests/container-check.sh` and `tools/vm-local.sh` (193 passed, 0 failed) pass together on the initial public baseline; Stage 1 baseline recorded (VM: ~6.3 s kernel-to-desktop, 1009 MiB idle RAM, 0.65% idle CPU, Command Bar 26.6 ms warm / 152.6 ms cold; ThinkPad T490s: ~6.2 s unlock-to-desktop, ~461 MiB core desktop RSS; live ISO: 3.84 GB — 1.77 GB live system + 1.91 GB install packages)
 
 ### Safety fixes before the rewrite
 
@@ -46,7 +46,7 @@ Build on the existing Rust `tenrin-installer` crate rather than throwing it away
 - [x] **Typed installer state machine:** refactor `tenrin-installer` into clean `Discover → Answers → Plan (pure, no writes) → Validate → Confirm (exact disk model, serial and size) → Preflight Revalidate → Execute → Verify` phases with a durable non-secret install journal and mechanical fake-backend dry runs
 - [x] **LUKS2 control module:** narrow Rust wrapper over `cryptsetup` and `systemd-cryptenroll` owning device inspection, LUKS2 provisioning, unlock/close, recovery-key enrolment, key rotation (verify new keyslot before removing old) and USB repair. Keep passphrases and recovery keys in non-logged, zeroed secret types
 - [x] **Failure and safety rehearsals:** test on disposable encrypted VM disks alongside an untouched bystander disk (verified by checksum before and after), simulate interruption after each irreversible phase, verify wrong/cancelled passwords, text fallback and zero secrets in logs or process arguments
-- [ ] **Live ISO cutover:** switch the live ISO to the hardened installer only after fresh-install, older-install recovery and bystander-disk checks pass
+- [x] **Live ISO cutover:** switch the live ISO to the hardened installer only after fresh-install, older-install recovery and bystander-disk checks pass
 
 **Gate:** Fresh install, old encrypted install recovery, recovery-key unlock, key rotation and bystander-disk integrity all pass in the VM with no secret leaks.
 

@@ -185,7 +185,8 @@ disks)
   check "no disk is in use at the end" refuse taken
   # Where the target is in the installer's list, which has lsblk's order.
   echo "TENRIN-TARGET-ROW $(everything | jq '[.blockdevices[]
-    | select(.type == "disk" and .serial != "tenrin-stick-01") | .serial] | index("tenrin-blank-02")')"
+    | select(.type == "disk" and .serial != "tenrin-stick-01" and (.path | startswith("/dev/zram") | not))
+    | .serial] | index("tenrin-blank-02")')"
   ;;
 # The installer has been closed: the desktop is left, the chosen keyboard stays
 # across a change of theme, and the Command Bar is opened, as its key does.
@@ -203,9 +204,9 @@ closed)
   check "switching to Nord succeeds" noctalia msg color-scheme-set builtin Nord
   sleep 3 # the theme's files are written, and Hyprland reads them again
   check "Nord kept the chosen keyboard layout" keyboard_is gb
-  check "switching back to Tenrin's theme succeeds" noctalia msg color-scheme-set custom Tenrin
+  check "switching back to Matte Black succeeds" noctalia msg color-scheme-set custom Matte-Black
   sleep 3
-  check "Tenrin's theme kept the chosen keyboard layout" keyboard_is gb
+  check "Matte Black kept the chosen keyboard layout" keyboard_is gb
   # Leave the serial line's job control out of it: the bar must outlive this.
   setsid --fork tenrin-commandbar show </dev/null >/dev/null 2>&1
   ;;
@@ -225,9 +226,325 @@ installed)
   # The password file is on the share, so the password itself is in no command.
   sudo -n journalctl --no-pager -o export | cat > "$XDG_RUNTIME_DIR/journal"
   check "the password is not in the journal" refuse grep -qaF -f /mnt/tenrin/password "$XDG_RUNTIME_DIR/journal"
+  check "no recovery key is in the journal" refuse grep -qaE '[a-z]{8}(-[a-z]{8}){7}' "$XDG_RUNTIME_DIR/journal"
   rm "$XDG_RUNTIME_DIR/journal"
   no_password() { ! grep -qaF -f /mnt/tenrin/password < <(sudo -n cat "$1"); }
+  no_recovery_key() { ! grep -qaE '[a-z]{8}(-[a-z]{8}){7}' < <(sudo -n cat "$1"); }
   check "nor in the installer's log" no_password /run/tenrin-installer/install.log
+  check "no recovery key in the installer's log" no_recovery_key /run/tenrin-installer/install.log
+  check "the install journal exists and is root-only" same "$(sudo -n stat -c '%u %a' /run/tenrin-installer/journal.jsonl)" "0 600"
+  check "no password in the install journal" no_password /run/tenrin-installer/journal.jsonl
+  check "no recovery key in the install journal" no_recovery_key /run/tenrin-installer/journal.jsonl
+  check "the install journal recorded all eight phases cleanly" sudo -n python3 - <<'PY'
+import json
+from pathlib import Path
+
+want = [
+    "discover",
+    "answers",
+    "plan",
+    "validate",
+    "confirm",
+    "preflight-revalidate",
+    "execute",
+    "verify",
+]
+entries = [
+    json.loads(line)
+    for line in Path("/run/tenrin-installer/journal.jsonl").read_text().splitlines()
+    if line.strip()
+]
+assert entries, "journal is empty"
+assert all(e["outcome"] != "failed" for e in entries), f"failed entry in journal: {entries}"
+seen = []
+for e in entries:
+    if e["phase"] not in seen:
+        seen.append(e["phase"])
+assert seen == want, f"phase order mismatch: {seen} != {want}"
+assert any(e["phase"] == "verify" and e["outcome"] == "ok" for e in entries), "verify did not succeed"
+assert any((e.get("disk") or {}).get("serial") == "tenrin-blank-02" for e in entries), "target serial missing"
+PY
+  ;;
+# Older encrypted Tenrin install recovery: enrol/replace recovery key, unlock
+# with recovery key and passphrase, reset sign-in password via
+# tenrin-reset-password, rotate LUKS2 passphrase, and verify zero secret leaks.
+recovery)
+  disk=/dev/$(lsblk -dno NAME,SERIAL | awk '$2 == "tenrin-blank-02" { print $1 }')
+  check "target encrypted disk is present" test -b "$disk"
+  root=$(lsblk -lno PATH,FSTYPE "$disk" | awk '$2 == "crypto_LUKS" { print $1 }')
+  check "target has one LUKS2 partition" test -b "$root"
+  keep_disk=/dev/$(lsblk -dno NAME,SERIAL | awk '$2 == "tenrin-keep-03" { print $1 }')
+  check "bystander disk is present" test -b "$keep_disk"
+  check "neither target nor bystander is mounted" same \
+    "$(lsblk -no MOUNTPOINTS "$disk" "$keep_disk" | grep -v '^$' || true)" ""
+  mode=$(cat /mnt/tenrin/recovery-mode)
+
+  work=/run/tenrin-recovery-test
+  sudo -n rm -rf "$work"
+  sudo -n install -d -m 700 "$work"
+  cleanup_recovery() {
+    sudo -n bash -c '
+      for m in /run/tenrin-recovery-test/mnt /run/tenrin-reset-*; do
+        mountpoint -q "$m" 2>/dev/null && umount -R "$m" 2>/dev/null || true
+      done
+      for d in /dev/mapper/tenrin-rec-* /dev/mapper/tenrin-reset-*; do
+        [[ -e "$d" ]] && cryptsetup close "${d##*/}" 2>/dev/null || true
+      done
+      rm -rf /run/tenrin-recovery-test
+    ' || true
+  }
+  finish_recovery() {
+    local rc=$?
+    cleanup_recovery
+    if (( rc == 0 )); then echo "TENRIN-LIVE-$number-PASS"; else echo "TENRIN-LIVE-$number-FAIL ($step)"; fi
+  }
+  trap finish_recovery EXIT
+
+  # Store test reset passwords in root-only files so sudo's audit log and
+  # serial output never receive them via command arguments.
+  sudo -n python3 - "$work" <<'PY'
+import os, pathlib, sys
+work = pathlib.Path(sys.argv[1])
+for name, val in [
+    ("pw1", "ResetPass-One-42!"),
+    ("pw2", "ResetPass-Two-99!"),
+    ("pw3", "ResetPass-Three-77!"),
+    ("pw_bad", "WrongPass-000!"),
+]:
+    p = work / name
+    p.write_text(val)
+    os.chmod(p, 0o600)
+PY
+
+  if [[ $mode == fixture ]]; then
+    # Populate an older-style Btrfs /@ root with user ada and chpasswd inside
+    # the standalone LUKS2 fixture so tenrin-reset-password runs for real.
+    # shellcheck disable=SC2016 # inner bash expands $1, $2, $root, $work, $lib
+    check "populate standalone older encrypted Tenrin root" sudo -n bash -euo pipefail -c '
+      root=$1 work=$2
+      cryptsetup open --key-file /mnt/tenrin/password "$root" tenrin-rec-init
+      mkfs.btrfs -q -L tenrin-older /dev/mapper/tenrin-rec-init
+      mkdir -p "$work/mnt"
+      mount /dev/mapper/tenrin-rec-init "$work/mnt"
+      btrfs subvolume create "$work/mnt/@" >/dev/null
+      umount "$work/mnt"
+      mount -o subvol=/@ /dev/mapper/tenrin-rec-init "$work/mnt"
+      mkdir -p "$work/mnt"/{etc,etc/pam.d,usr/bin,usr/lib,proc,dev,home/ada}
+      ln -s usr/bin "$work/mnt/bin"
+      ln -s usr/lib "$work/mnt/lib"
+      ln -s usr/lib "$work/mnt/lib64"
+      printf "ID=tenrin\nID_LIKE=arch\n" > "$work/mnt/etc/os-release"
+      printf "root:x:0:0:root:/root:/usr/bin/bash\nada:x:1000:1000:Ada Lovelace:/home/ada:/usr/bin/bash\n" > "$work/mnt/etc/passwd"
+      printf "root:!:19000::::::\nada:\$6\$oldfixture\$invalidhashforoldpassword:19000:0:99999:7:::\n" > "$work/mnt/etc/shadow"
+      chmod 600 "$work/mnt/etc/shadow"
+      printf "root:x:0:\nada:x:1000:\n" > "$work/mnt/etc/group"
+      cp -a /etc/login.defs "$work/mnt/etc/"
+      cp -a /etc/pam.d/{chpasswd,system-auth,system-login,other} "$work/mnt/etc/pam.d/" 2>/dev/null || cp -a /etc/pam.d/* "$work/mnt/etc/pam.d/"
+      cp -a /usr/bin/chpasswd "$work/mnt/usr/bin/"
+      cp -a /usr/lib/security "$work/mnt/usr/lib/"
+      ldd /usr/bin/chpasswd /usr/lib/security/pam_unix.so /usr/lib/security/pam_deny.so /usr/lib/security/pam_warn.so 2>/dev/null \
+        | awk "/=> \// { print \$3 } /^\t\// { print \$1 }" | sort -u \
+        | while read -r lib; do
+            [[ -e $lib ]] || continue
+            install -Dm755 -T "$(readlink -f "$lib")" "$work/mnt$lib"
+          done
+      umount "$work/mnt"
+      cryptsetup close tenrin-rec-init
+    ' _ "$root" "$work"
+  else
+    # Real installed Tenrin disk: verify it currently has a recovery key, then
+    # wipe the recovery slot to simulate an older pre-recovery-key install.
+    check "fresh install has a recovery key before older-install simulation" sudo -n bash -c \
+      "tenrin recovery-key status --device '$root' --json | jq -e '.encrypted and .has_recovery_key'"
+    check "simulate older pre-recovery-key install by wiping recovery slot" \
+      sudo -n systemd-cryptenroll --wipe-slot=recovery "$root"
+  fi
+
+  check "older install reports encrypted with no recovery key yet" sudo -n bash -c \
+    "tenrin recovery-key status --device '$root' --json | jq -e '.encrypted and (.has_recovery_key | not)'"
+
+  # 1. Enrol a recovery key via tenrin recovery-key add (secret never printed to serial).
+  # shellcheck disable=SC2016 # inner bash expands $1, $2, $root, $work, $rk
+  check "enrol a recovery key on the older encrypted install" sudo -n bash -euo pipefail -c '
+    root=$1 work=$2
+    tenrin recovery-key add --device "$root" < /mnt/tenrin/password > "$work/add.out"
+    rk=$(grep -oE "[a-z]{8}(-[a-z]{8}){7}" "$work/add.out" | head -n1)
+    [[ ${#rk} == 71 ]]
+    printf %s "$rk" > "$work/rk1"
+    chmod 600 "$work/rk1"
+    rm -f "$work/add.out"
+  ' _ "$root" "$work"
+  check "recovery-key status now reports an enrolled recovery key" sudo -n bash -c \
+    "tenrin recovery-key status --device '$root' --json | jq -e '.encrypted and .has_recovery_key'"
+  check "enrolled recovery key unlocks the LUKS2 partition" \
+    sudo -n cryptsetup open --test-passphrase --key-file "$work/rk1" "$root"
+
+  verify_ada_password() {
+    local dev=$1 want_file=$2 reject_file=$3
+    sudo -n python3 - "$dev" "$want_file" "$reject_file" <<'PY'
+import ctypes, os, subprocess, sys, tempfile
+
+dev, want_file, reject_file = sys.argv[1], sys.argv[2], sys.argv[3]
+want = open(want_file, "rb").read().strip()
+reject = open(reject_file, "rb").read().strip()
+mnt = tempfile.mkdtemp(prefix="tenrin-verify-", dir="/run/tenrin-recovery-test")
+try:
+    subprocess.run(["mount", "-o", "ro,subvol=/@", dev, mnt], check=True)
+    shadow = open(os.path.join(mnt, "etc/shadow"), "rb").read().decode()
+    ada_hash = None
+    for line in shadow.splitlines():
+        parts = line.split(":")
+        if parts and parts[0] == "ada":
+            ada_hash = parts[1]
+            break
+    assert ada_hash and not ada_hash.startswith(("!", "*")), f"unexpected shadow entry: {ada_hash!r}"
+    lib = ctypes.CDLL("libcrypt.so.2")
+    lib.crypt.restype = ctypes.c_char_p
+    lib.crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+    h = ada_hash.encode()
+    assert lib.crypt(want, h) == h, "new password did not verify against /etc/shadow"
+    assert lib.crypt(reject, h) != h, "old/rejected password unexpectedly verified"
+finally:
+    subprocess.run(["umount", mnt], check=False)
+    os.rmdir(mnt)
+PY
+  }
+
+  # 2. Unlock with recovery key and run tenrin-reset-password on the unlocked mapper.
+  check "open encrypted partition with recovery key" \
+    sudo -n cryptsetup open --key-file "$work/rk1" "$root" tenrin-rec-open
+  # shellcheck disable=SC2016 # inner bash expands $1
+  check "tenrin-reset-password updates ada on unlocked mapper" sudo -n bash -euo pipefail -c '
+    pw=$(cat "$1")
+    printf "%s\n%s\n" "$pw" "$pw" | tenrin-reset-password --device /dev/mapper/tenrin-rec-open --user ada
+  ' _ "$work/pw1"
+  check "no leftover reset mounts after unlocked reset" same "$(find /run -maxdepth 1 -name 'tenrin-reset-*' -printf '%p\n')" ""
+  check "ada shadow hash matches first reset password" verify_ada_password /dev/mapper/tenrin-rec-open "$work/pw1" "$work/pw_bad"
+  check "close unlocked mapper" sudo -n cryptsetup close tenrin-rec-open
+
+  # Helper that drives interactive tenrin-reset-password on a locked partition over a PTY.
+  pty_reset_locked() {
+    local unlock_file=$1 new_pw_file=$2
+    sudo -n python3 - "$root" "$unlock_file" "$new_pw_file" <<'PY'
+import fcntl, os, pty, select, subprocess, sys, termios, time
+
+root, unlock_file, new_pw_file = sys.argv[1], sys.argv[2], sys.argv[3]
+unlock_secret = open(unlock_file, "rb").read().strip()
+new_pw = open(new_pw_file, "rb").read().strip()
+
+master, slave = pty.openpty()
+def make_ctty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    ["/usr/bin/tenrin-reset-password", "--device", root, "--user", "ada"],
+    stdin=slave,
+    stdout=slave,
+    stderr=slave,
+    preexec_fn=make_ctty,
+    close_fds=True,
+)
+os.close(slave)
+
+buf = b""
+stage = 0
+deadline = time.monotonic() + 120
+try:
+    while time.monotonic() < deadline:
+        r, _, _ = select.select([master], [], [], 0.5)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            lower = buf.lower()
+            if stage == 0 and b"enter passphrase" in lower:
+                os.write(master, unlock_secret + b"\n")
+                buf = b""
+                stage = 1
+            elif stage == 1 and b"new sign-in password" in lower:
+                os.write(master, new_pw + b"\n")
+                buf = b""
+                stage = 2
+            elif stage == 2 and b"enter it again" in lower:
+                os.write(master, new_pw + b"\n")
+                buf = b""
+                stage = 3
+        if proc.poll() is not None:
+            break
+    if proc.poll() is None:
+        proc.kill()
+    rc = proc.wait(timeout=30)
+finally:
+    os.close(master)
+
+assert stage == 3, f"did not complete all prompts (stage={stage})"
+assert rc == 0, f"tenrin-reset-password exited {rc}"
+PY
+  }
+
+  # 3. Locked-partition reset via recovery key, then via disk passphrase.
+  check "tenrin-reset-password unlocks locked partition with recovery key and resets ada" \
+    pty_reset_locked "$work/rk1" "$work/pw2"
+  check "no leftover reset mapping or mount after recovery-key reset" same \
+    "$(find /run /dev/mapper -maxdepth 1 -name 'tenrin-reset-*' -printf '%p\n' 2>/dev/null)" ""
+  sudo -n cryptsetup open --key-file "$work/rk1" "$root" tenrin-rec-check
+  check "ada shadow hash matches second reset password" verify_ada_password /dev/mapper/tenrin-rec-check "$work/pw2" "$work/pw1"
+  sudo -n cryptsetup close tenrin-rec-check
+
+  check "tenrin-reset-password unlocks locked partition with disk passphrase and resets ada" \
+    pty_reset_locked /mnt/tenrin/password "$work/pw3"
+  check "no leftover reset mapping or mount after passphrase reset" same \
+    "$(find /run /dev/mapper -maxdepth 1 -name 'tenrin-reset-*' -printf '%p\n' 2>/dev/null)" ""
+  sudo -n cryptsetup open --key-file /mnt/tenrin/password "$root" tenrin-rec-check
+  check "ada shadow hash matches third reset password" verify_ada_password /dev/mapper/tenrin-rec-check "$work/pw3" "$work/pw2"
+  sudo -n cryptsetup close tenrin-rec-check
+
+  # 4. Recovery-key replacement (rotation) via tenrin recovery-key replace.
+  # shellcheck disable=SC2016 # inner bash expands $1, $2, $root, $work, $rk
+  check "replace recovery key via tenrin recovery-key replace" sudo -n bash -euo pipefail -c '
+    root=$1 work=$2
+    tenrin recovery-key replace --device "$root" < /mnt/tenrin/password > "$work/replace.out"
+    rk=$(grep -oE "[a-z]{8}(-[a-z]{8}){7}" "$work/replace.out" | head -n1)
+    [[ ${#rk} == 71 ]]
+    printf %s "$rk" > "$work/rk2"
+    chmod 600 "$work/rk2"
+    rm -f "$work/replace.out"
+  ' _ "$root" "$work"
+  check "new recovery key differs from old recovery key" refuse sudo -n cmp -s "$work/rk1" "$work/rk2"
+  check "old recovery key no longer unlocks after replacement" refuse \
+    sudo -n cryptsetup open --test-passphrase --key-file "$work/rk1" "$root"
+  check "new recovery key unlocks after replacement" \
+    sudo -n cryptsetup open --test-passphrase --key-file "$work/rk2" "$root"
+
+  # 5. LUKS2 passphrase rotation (add & verify new keyslot before removing old).
+  check "add rotated disk passphrase keyslot" sudo -n cryptsetup luksAddKey --batch-mode \
+    --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
+    --key-file /mnt/tenrin/password "$root" /mnt/tenrin/rotated-password
+  check "rotated disk passphrase unlocks before old is removed" \
+    sudo -n cryptsetup open --test-passphrase --key-file /mnt/tenrin/rotated-password "$root"
+  check "remove old disk passphrase keyslot" \
+    sudo -n cryptsetup luksRemoveKey --batch-mode --key-file /mnt/tenrin/password "$root"
+  check "old disk passphrase no longer unlocks" refuse \
+    sudo -n cryptsetup open --test-passphrase --key-file /mnt/tenrin/password "$root"
+  check "rotated disk passphrase still unlocks" \
+    sudo -n cryptsetup open --test-passphrase --key-file /mnt/tenrin/rotated-password "$root"
+  check "replaced recovery key still unlocks after passphrase rotation" \
+    sudo -n cryptsetup open --test-passphrase --key-file "$work/rk2" "$root"
+
+  # 6. Clean up secrets and verify zero leaks in journalctl or /run.
+  cleanup_recovery
+  sudo -n journalctl --no-pager -o export | cat > "$XDG_RUNTIME_DIR/journal"
+  check "original passphrase is not in the journal" refuse grep -qaF -f /mnt/tenrin/password "$XDG_RUNTIME_DIR/journal"
+  check "rotated passphrase is not in the journal" refuse grep -qaF -f /mnt/tenrin/rotated-password "$XDG_RUNTIME_DIR/journal"
+  check "reset sign-in passwords are not in the journal" refuse grep -qaE 'ResetPass-(One-42|Two-99|Three-77)!' "$XDG_RUNTIME_DIR/journal"
+  check "no recovery key is in the journal" refuse grep -qaE '[a-z]{8}(-[a-z]{8}){7}' "$XDG_RUNTIME_DIR/journal"
+  rm -f "$XDG_RUNTIME_DIR/journal"
+  sync
   ;;
 # The checks for the disk's own first start, as tests/installer-guest.sh puts
 # them there. The installer never does, and they are all the test adds.
