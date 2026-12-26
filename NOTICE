@@ -34,8 +34,9 @@ JetBrains Mono Project Authors, under the SIL Open Font License, Version 1.1
 
 Omarchy (https://github.com/omacom/omarchy)
 -------------------------------------------
-Used in: config/noctalia/palettes/Matte-Black.json, whose colours started from
-Omarchy's Matte Black theme, and the three pictures in assets/wallpapers/, from
+Used in: config/noctalia/palettes/Matte-Black.json and
+assets/themes/matte-black/theme.toml, whose colours started from Omarchy's
+Matte Black theme, and the three pictures in assets/wallpapers/, from
 https://github.com/omacom/omarchy-themes-backgrounds, unchanged. Copyright (c)
 David Heinemeier Hansson, under the MIT License, in full in
 assets/wallpapers/LICENSE.omarchy.
@@ -47,6 +48,13 @@ Tenrin's default file manager and XDG desktop portal file chooser. Flea is
 by GM (thisisgm), under the MIT License, with bundled third-party notices in
 its upstream THIRD-PARTY-LICENSES.txt installed into
 /usr/share/licenses/tenrin-flea/.
+
+Noctalia (https://github.com/noctalia-dev/noctalia)
+---------------------------------------------------
+Used in: foot.ini, btop.theme, gtk3.css, gtk4.css and qtct.conf in
+config/noctalia/templates/, Noctalia's own templates from version 5.8.0,
+unchanged. Copyright (c) 2026 Noctalia Authors, under the MIT License, in full
+in packages/tenrin-desktop/noctalia-plugins/wallhaven/LICENSE.
 
 Wallhaven for Noctalia (https://github.com/noctalia-dev/official-plugins)
 -------------------------------------------------------------------------

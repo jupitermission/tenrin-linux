@@ -1,0 +1,76 @@
+# Matte Black, Tenrin's own theme.
+#
+# Every colour is written out here; nothing is worked out from another.
+# `tenrin theme check` says if anything's missing or misspelt.
+
+name = "Matte Black"
+mode = "dark"
+
+# The first is the one you start with.
+wallpapers = ["dark-waters.webp", "ship-at-sea.jpg", "dot-hands.webp"]
+
+[colors]
+# The main accent, text on it, and a quieter fill (selected text) with its text.
+primary = "#e68e0d"
+on_primary = "#1f1200"
+primary_container = "#513710"
+on_primary_container = "#ea9217"
+
+# Two more accents, used the same way.
+secondary = "#f0b35a"
+on_secondary = "#1f1200"
+secondary_container = "#544227"
+on_secondary_container = "#f0b35a"
+tertiary = "#c9a27a"
+on_tertiary = "#1f1200"
+tertiary_container = "#483d31"
+on_tertiary_container = "#caa27a"
+
+# Something went wrong, or can't be undone.
+error = "#e57373"
+on_error = "#2a0505"
+
+# Backgrounds, from the furthest back to the nearest. Windows use surface.
+surface_container_lowest = "#141414"
+surface = "#121212"
+surface_container_low = "#181818"
+surface_container = "#1e1e1e"
+surface_container_high = "#282828"
+surface_container_highest = "#323232"
+
+# Text, and quieter text.
+on_surface = "#e0e0e0"
+on_surface_variant = "#a0a0a0"
+
+# Lines, and fainter lines.
+outline = "#616160"
+outline_variant = "#333333"
+shadow = "#000000"
+
+[terminal]
+foreground = "#e0e0e0"
+background = "#121212"
+cursor = "#e0e0e0"
+cursor_text = "#121212"
+selection_fg = "#e0e0e0"
+selection_bg = "#333333"
+
+[terminal.normal]
+black = "#333333"
+red = "#d35f5f"
+green = "#8fae6b"
+yellow = "#ffc107"
+blue = "#e68e0d"
+magenta = "#c77d8a"
+cyan = "#bebebe"
+white = "#a0a0a0"
+
+[terminal.bright]
+black = "#8a8a8d"
+red = "#e57373"
+green = "#a9c885"
+yellow = "#ffd54f"
+blue = "#f59e0b"
+magenta = "#dc9aa6"
+cyan = "#eaeaea"
+white = "#e0e0e0"

@@ -61,14 +61,14 @@ The maintainer approves any change.
 - **Planned upstream apps:** Hyperbox (email & calendar), Darkline (PDFs, forms, signing, OCR), Obsidian (notes; free, not open source), Onefold (AI rules sync, offered as a download), GNOME Disks, Pika Backup and an optional removable bundle.
 - **Tenrin's own apps:** `tenrin-radio`, `tenrin-write` and `tenrin-commandbar` (currently C++ / Qt Quick on `tenrin-ui`; planned Rust rewrites built on Gristle, with Write's interface still to be chosen). Later independent apps: **Tenrin Viewer**, **Tenrin Theme Maker**, **Tenrin Recorder**, **Tenrin Slides**, **Tenrin Tools Hub** and **Tenrin Media Writer**.
 - **Fonts & icons:** Inter; JetBrains Mono; Lucide icons (`assets/icons/lucide/`) in Tenrin's apps, pop-ups and shell; Nerd Font symbols in the terminal and terminal apps only; app icons in `assets/icons/apps/`; system theme for file/device icons. No Arch logo.
-- **Assets:** `assets/identity/` (SVG marks), `assets/icons/` (Lucide + app SVGs), `assets/wallpapers/`.
+- **Assets:** `assets/identity/` (SVG marks), `assets/icons/` (Lucide + app SVGs), `assets/themes/` (a folder each), `assets/wallpapers/`.
 </tech_stack>
 
 <repository_structure>
 ```text
 tenrin-linux/
 ├── AGENTS.md, CLAUDE.md, README.md, LICENSE, NOTICE
-├── assets/           # identity SVGs, Lucide icons, app icons, wallpapers
+├── assets/           # identity SVGs, Lucide icons, app icons, themes, wallpapers
 ├── archiso/          # ISO profile
 ├── Cargo.toml        # the Rust workspace: one Cargo.lock for every crate
 ├── crates/           # Rust libraries Tenrin's programs share

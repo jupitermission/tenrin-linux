@@ -6,6 +6,7 @@ resolver = "2"
 members = [
   "crates/tenrin-compositor",
   "crates/tenrin-core",
+  "crates/tenrin-theme",
   "packages/tenrin-cli/cli",
   "packages/tenrin-installer/installer",
 ]

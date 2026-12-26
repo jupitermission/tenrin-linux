@@ -5,7 +5,7 @@
 
 pkgname=tenrin-cli
 pkgver=0.15.0
-pkgrel=15
+pkgrel=16
 pkgdesc="The tenrin command for Tenrin Linux, an Arch-based distribution"
 arch=('x86_64')
 url="https://github.com/tenrinlinux/tenrin-linux"
@@ -49,6 +49,8 @@ check() {
   cd "$srcdir/$_top"
   export RUSTUP_TOOLCHAIN=stable
   cargo test --frozen -p tenrin-cli -p tenrin-core
+  # Its other tests read the repository's themes, which aren't in this source.
+  cargo test --frozen -p tenrin-theme --lib
 }
 
 package() {
