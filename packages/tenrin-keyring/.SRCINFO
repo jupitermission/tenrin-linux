@@ -1,8 +1,8 @@
 pkgbase = tenrin-keyring
 	pkgdesc = Tenrin Linux package signing keys
 	pkgver = 20261208
-	pkgrel = 2
-	url = https://github.com/jupitermission/tenrin-linux
+	pkgrel = 3
+	url = https://github.com/tenrinlinux/tenrin-linux
 	install = tenrin-keyring.install
 	arch = any
 	license = MIT

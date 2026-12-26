@@ -146,7 +146,7 @@ pub(crate) const TENRIN_MIRRORS: &str = "\
 Server = file:///var/lib/tenrin/repo
 
 # Tenrin's published packages, once they are published.
-Server = https://github.com/jupitermission/tenrin-packages/releases/download/stable-$arch
+Server = https://github.com/tenrinlinux/tenrin-packages/releases/download/stable-$arch
 ";
 
 pub(crate) const MIRRORS: &str = "\

@@ -8,10 +8,10 @@
 
 pkgname=tenrin-radio
 pkgver=0.1.3
-pkgrel=10
+pkgrel=11
 pkgdesc="Radio for Tenrin Linux, an Arch-based distribution: your own radio stations"
 arch=('x86_64')
-url="https://github.com/jupitermission/tenrin-linux"
+url="https://github.com/tenrinlinux/tenrin-linux"
 license=('MIT' 'ISC')
 # Qt Multimedia plays the sound through FFmpeg; the ffmpeg program relays
 # streams cut into segments (HLS, as the BBC's); qt6-svg draws Lucide's

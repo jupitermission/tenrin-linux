@@ -10,10 +10,10 @@
 
 pkgname=tenrin-desktop
 pkgver=0.1.0
-pkgrel=100
+pkgrel=101
 pkgdesc="The Tenrin Linux desktop, an Arch-based distribution: default configs and apps"
 arch=('any')
-url="https://github.com/jupitermission/tenrin-linux"
+url="https://github.com/tenrinlinux/tenrin-linux"
 license=('MIT')
 depends=(
   # Tenrin's own CLI tool.

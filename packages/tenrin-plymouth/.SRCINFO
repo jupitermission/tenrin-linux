@@ -1,8 +1,8 @@
 pkgbase = tenrin-plymouth
 	pkgdesc = Tenrin's own start-up and shutdown screens for Tenrin Linux, an Arch-based distribution: the single start-up and disk password program, desktop fade, sign-in and shutdown screens
 	pkgver = 0.10.0
-	pkgrel = 2
-	url = https://github.com/jupitermission/tenrin-linux
+	pkgrel = 3
+	url = https://github.com/tenrinlinux/tenrin-linux
 	arch = x86_64
 	license = MIT
 	makedepends = gcc

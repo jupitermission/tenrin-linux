@@ -1,6 +1,6 @@
 [Unit]
 Description=Tenrin shutdown screen (%i)
-Documentation=https://github.com/jupitermission/tenrin-linux
+Documentation=https://github.com/tenrinlinux/tenrin-linux
 # Started with the shutdown itself, whoever asked for it, and not stopped by it.
 # The desktop is kept from ending until this has the screen (tenrin-leave-hold),
 # for five seconds at most. Nothing here may be ordered against what is stopping:

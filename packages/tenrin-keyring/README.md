@@ -33,7 +33,7 @@ Include = /etc/pacman.d/tenrin-mirrorlist
 `SigLevel = Required`: every package and the index must be signed by a trusted key. The ISO and the installer set this up with the key already trusted. On an Arch install without them, trust the key once, by hand, then install both packages:
 
 ```
-curl -LO https://raw.githubusercontent.com/jupitermission/tenrin-linux/main/packages/tenrin-keyring/tenrin.gpg
+curl -LO https://raw.githubusercontent.com/tenrinlinux/tenrin-linux/main/packages/tenrin-keyring/tenrin.gpg
 sudo pacman-key --add tenrin.gpg
 sudo pacman-key --lsign-key <fingerprint from tenrin-trusted>
 sudo pacman -Sy tenrin-keyring tenrin-mirrorlist

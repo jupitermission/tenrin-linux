@@ -7,10 +7,10 @@
 
 pkgname=tenrin-keyring
 pkgver=20261208
-pkgrel=2
+pkgrel=3
 pkgdesc="Tenrin Linux package signing keys"
 arch=('any')
-url="https://github.com/jupitermission/tenrin-linux"
+url="https://github.com/tenrinlinux/tenrin-linux"
 license=('MIT')
 install=tenrin-keyring.install
 source=('tenrin.gpg' 'tenrin-trusted' 'tenrin-revoked' 'LICENSE')

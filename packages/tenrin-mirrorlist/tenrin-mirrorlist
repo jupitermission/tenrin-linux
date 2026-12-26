@@ -5,4 +5,4 @@
 ##
 
 # GitHub Releases: one release per architecture, its files the repository.
-Server = https://github.com/jupitermission/tenrin-packages/releases/download/stable-$arch
+Server = https://github.com/tenrinlinux/tenrin-packages/releases/download/stable-$arch
