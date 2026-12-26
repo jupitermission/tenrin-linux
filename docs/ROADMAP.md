@@ -4,7 +4,7 @@
 
 The only plan for Tenrin Linux: a Rust-first, Arch-based Linux distribution for a minimal, keyboard-driven and agent-enabled way of computing.
 
-Tenrin builds its own Rust shell, theme engine, installer and encryption control, CLI and first-party apps on top of Arch Linux, the Linux kernel and proven open-source software — moving the desktop compositor to **Niri** (Rust + Smithay) once verified in the VM. Independent Jupiter Mission projects develop alongside Tenrin and integrate optionally when ready, never holding back the core OS.
+Tenrin builds its own Rust shell, theme engine, installer and encryption control, CLI and first-party apps on top of Arch Linux, the Linux kernel and proven open-source software — moving the desktop compositor to **Niri** (Rust + Smithay) once verified in the VM. **Gristle** and **Rumble**, two Jupiter Mission projects, provide the interface and are built alongside Tenrin.
 
 These are plans, not promises. They can change, and there are no dates. Tick a box only after the relevant checks (including the VM where needed) pass. Done work stays in git and pull requests; engineering rules live in [`AGENTS.md`](../AGENTS.md). Earlier pre-public history is not in this repository.
 
@@ -57,7 +57,7 @@ Build on the existing Rust `tenrin-installer` crate rather than throwing it away
 Short, measured prototypes before writing full shell or app code. Pick tools from evidence on the same VM, not reputation.
 
 - [ ] **Reference study:** record pinned commits, licences and practical lessons in PRs from Omarchy (day-one workflow, keyboard defaults, themes, agent workflow), COSMIC (Rust desktop/UI architecture, layer-shell, theming, installer safety), AerynOS (Rust system-state and rollback patterns) and Niri (scrolling layout, protocols, portals)
-- [ ] **Dual-workload Rust UI toolkit spike:** prototype both **(a) a layer-shell bar + clock + workspaces + focus-safe popup** and **(b) a text-input, Unicode, IME (`fcitx5`) and accessibility pane** comparing candidate Rust stacks (Iced with `sctk`/layer-shell, GTK4-rs with `gtk4-layer-shell`, and raw SCTK as minimal baseline). Measure fractional scaling, multi-output hotplug, focus return, zero pointer warp, idle CPU/RAM and clean Arch packaging
+- [ ] **Interface toolkit:** build on **Gristle** (terminal apps) and **Rumble** (bar, notifications and pop-ups), which share one set of controls and themes. Check scaling, screens coming and going, focus return, typing in any language, screen readers, idle CPU/RAM and clean Arch packaging
 - [ ] **Throwaway-VM Niri check:** run upstream Arch **Niri** (`niri-wm/niri`, GPL-3.0) with Tenrin's scrolling-first layout, `tenrin-lock` (Hyprlock), `foot`, Flea, Chromium and screenshots/recording. Specifically verify:
   - switch workspaces while the bar listens for events, then reconnect and check that the bar shows the active workspace
   - `xwayland-satellite` with representative X11 apps
@@ -65,13 +65,13 @@ Short, measured prototypes before writing full shell or app code. Pick tools fro
   - square corners, 1 px active accent border, and transparency/blur behaviour on the current Arch Niri release
 - [ ] **Shared compositor interface:** define the small Rust `CompositorAdapter` trait (workspaces, windows, outputs, focus, shortcuts/events) that speaks to Hyprland first and Niri second
 
-**Gate:** Maintainer approves the chosen Rust UI toolkit, the `CompositorAdapter` contract, and Niri as the target Rust compositor from measured VM evidence.
+**Gate:** Maintainer approves Gristle and Rumble as the interface toolkit, the `CompositorAdapter` contract, and Niri as the target Rust compositor from measured VM evidence.
 
 ---
 
 ## Stage 4 — Rust core, theme engine and Tenrin Shell
 
-Replace Noctalia with a first-party Rust **Tenrin Shell** running on Hyprland first (via `CompositorAdapter`), so the Rust shell ships and proves itself without waiting for the compositor cutover.
+Replace Noctalia with a first-party Rust **Tenrin Shell**, drawn with Rumble, running on Hyprland first (via `CompositorAdapter`), so the Rust shell ships and proves itself without waiting for the compositor cutover.
 
 ### Shared crates and theme engine
 
@@ -84,7 +84,7 @@ Replace Noctalia with a first-party Rust **Tenrin Shell** running on Hyprland fi
 - [ ] **Bar, workspaces, clock and wallpaper:** per-output bar, active workspaces from compositor state, keyboard-navigable clock/calendar, StatusNotifierItem app tray, clean terminal-app icons, per-output wallpaper with solid fallback, and focus-safe outside-click/Escape dismissal
 - [ ] **System controls:** Wi-Fi (NetworkManager D-Bus, hidden and enterprise networks, secure credential handling, themed `nmtui` fallback), Bluetooth (BlueZ, discoverable only while open, numeric-code confirmation), audio outputs/mics/per-app volume (PipeWire), brightness, power profiles, battery details & 80% charge-limit toggle (`charge_control_end_threshold`, persisted across boots, honest unavailable state), USB drives (UDisks2 open/mount/eject with ~3 s safe-to-unplug message), display settings (resolution, refresh, scale, position, rotation, brightness), night light (left click toggle, right click schedule) and stay awake (dim inactive cup)
 - [ ] **Notifications and overlays:** single D-Bus `org.freedesktop.Notifications` owner, actions, history, clear all, Do Not Disturb, volume/brightness OSD, dictation listening indicator, and non-focus-stealing fingerprint touch prompt (opt-in, hidden during passwordless admin, never claims an unknown caller)
-- [ ] **One settings app and session actions:** searchable settings editing managed plain files (showing Layer 3 overrides, with undo where supported); safe lock, logout, restart and shutdown honouring inhibitors with a 5-second stuck-app guard and explicit force confirm. Lock screen stays independent (`tenrin-lock` / `ext-session-lock-v1`), never a shell overlay
+- [ ] **One settings app and session actions:** a Gristle app in `foot`, with searchable settings editing managed plain files (showing Layer 3 overrides, with undo where supported); safe lock, logout, restart and shutdown honouring inhibitors with a 5-second stuck-app guard and explicit force confirm. Lock screen stays independent (`tenrin-lock` / `ext-session-lock-v1`), never a shell overlay
 
 ### Reversible cutover (Noctalia → Tenrin Shell)
 
@@ -101,10 +101,10 @@ Replace Tenrin's Qt Quick apps with Rust-native implementations, wire the shared
 ### Agentic layer and first-party Rust rewrites
 
 - [ ] **Shared agent control layer (`tenrin agent`):** provider-neutral typed interface across the Command Bar, terminal, settings, diagnostics and apps. Explicit provider choice (local or hosted), context preview, secret redaction, confirmation before side effects and undo for reversible changes. Zero access to root, LUKS, lock or private clipboard. Essentials work offline with AI off. Offer `onefold` or `tenrin agent sync` for shared AI rules
-- [ ] **Tenrin Command Bar (Rust):** rewrite provider/ranking engine and native UI; apps (safe XDG `Exec` parsing), files, URLs, window switcher, calculator/unit/currency/time conversions, dynamic themes, app install/remove, `tenrin agent` actions, and full **clipboard history** (preview, Enter-to-paste, pins, filters for text/links/colours/code/files/pictures, password managers excluded, no duplicate watchers)
-- [ ] **Tenrin Radio (Rust):** preserve station storage and formats, proven audio/HLS playback backend, reconnect/backoff, low-CPU visualiser, MPRIS and theme integration; AUR release when ready
-- [ ] **Tenrin Write (Rust):** proven Rust text/rope editor, Unicode/IME, accessibility, byte-preserving atomic save, external-edit detection, private crash recovery, undo/redo and Markdown checklist
-- [ ] **Shared Rust UI primitives & system helpers:** promote shared components once proven across Shell + Command Bar + Radio/Write; migrate complex helpers (`tenrin-gpu-detect`, `tenrin-controls`, `tenrin-drives`) to Rust where justified (trivial hooks may stay Bash)
+- [ ] **Tenrin Command Bar (Rust):** rewrite the provider/ranking engine with a Gristle interface, after checking how quickly it opens against the Stage 1 baseline; apps (safe XDG `Exec` parsing), files, URLs, window switcher, calculator/unit/currency/time conversions, dynamic themes, app install/remove, `tenrin agent` actions, and full **clipboard history** (preview, Enter-to-paste, pins, filters for text/links/colours/code/files/pictures, password managers excluded, no duplicate watchers)
+- [ ] **Tenrin Radio (Rust):** a Gristle app; preserve station storage and formats, proven audio/HLS playback backend, reconnect/backoff, low-CPU visualiser, MPRIS and theme integration; AUR release when ready
+- [ ] **Tenrin Write (Rust):** choose between a terminal app and its own window once Command Bar has proved text editing; proven Rust text/rope editor, Unicode/IME, accessibility, byte-preserving atomic save, external-edit detection, private crash recovery, undo/redo and Markdown checklist
+- [ ] **Shared parts & system helpers:** move shared interface parts into Gristle and Rumble; migrate complex helpers (`tenrin-gpu-detect`, `tenrin-controls`, `tenrin-drives`) to Rust where justified (trivial hooks may stay Bash)
 
 ### Upstream apps, hardware and ISO budget
 
@@ -154,9 +154,9 @@ Move from Hyprland to **Niri** (Rust + Smithay) as the default compositor, then 
 - [ ] **Tenrin Tools Hub:** native hub to browse, install, update and launch Tenrin apps and opt-in plugins (bar file sharing, battery-aware video wallpapers, local Wi-Fi device list)
 - [ ] **Tenrin Media Writer:** fetch and verify signed ISOs and safely write/restore USB drives on Linux, macOS and Windows in Tenrin's external brand colours
 
-### Optional Jupiter Mission integrations & docs
+### Other Jupiter Mission tools & docs
 
-- [ ] **Independent Jupiter Mission tools:** integrate mature releases optionally when ready (such as **Rumble** for reusable Rust UI primitives extracted after 2+ apps prove them, **Gristle** for terminal UI, **Brawl**, **Binky**, **Strider**) without making any a core OS dependency
+- [ ] **Other Jupiter Mission tools:** offer **Domino**, a dashboard for your terminal, and move from `foot` to **Ruckus**, a lightweight terminal emulator, once it does everything Tenrin needs
 - [ ] **User guide & man pages:** concise practical offline user guide, GitHub docs, `tenrin` CLI man pages and automated Arch/Niri compatibility checks
 - [ ] **Website (`tenrinlinux.org`):** Hugo on GitHub Pages in Tenrin's external brand colours with Media Writer download and measured benchmarks
 
