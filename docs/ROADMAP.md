@@ -75,7 +75,7 @@ Replace Noctalia with a first-party Rust **Tenrin Shell**, drawn with Rumble, ru
 
 ### Shared crates and theme engine
 
-- [ ] **Shared Rust core & packaging:** extract proven shared modules from `tenrin-cli` (`paths`, `appearance`, `config`, `theme`) into a Cargo workspace. Update `make-source.sh` scripts so clean chroot builds archive the workspace root, `Cargo.lock` and members cleanly. Preserve `tenrin --json` and exit codes `0/1/2`
+- [x] **Shared Rust core & packaging:** one Cargo workspace and `Cargo.lock` for the `tenrin` command, the installer and the compositor library; a shared `tenrin-core` library (`paths`, `appearance` and safe file saving) for the theme engine and Tenrin Shell to build on; `make-source.sh` archives the whole workspace, so clean package builds have every member. `tenrin --json` and exit codes `0/1/2` are unchanged
 - [ ] **Tenrin Theme Engine:** one validated palette source with Matte Black as default, 33 px rows, the row in use shown by its tint alone, square corners, Lucide icons, Inter and JetBrains Mono. Atomic live updates across shell, compositor, `foot`, Flea, Neovim, `satty` and Qt apps (keeping `$XDG_DATA_HOME/tenrin/current/theme/tenrin-ui.json` compatibility during transition). Never overwrite Layer 3 (`custom.*`)
 - [ ] **More themes & wallpapers:** dynamic theme discovery (active theme marked, wallpaper + colour preview), converted open-source themes and wallpapers with licences audited in `NOTICE`, plain Tenrin wordmark wallpaper per theme, and wallpapers packaged separately to keep the ISO small
 
