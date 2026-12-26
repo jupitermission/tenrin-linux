@@ -57,7 +57,7 @@ Build on the existing Rust `tenrin-installer` crate rather than throwing it away
 Short, measured prototypes before writing full shell or app code. Pick tools from evidence on the same VM, not reputation.
 
 - [x] **Reference study:** record pinned commits, licences and practical lessons in PRs from Omarchy (day-one workflow, keyboard defaults, themes, agent workflow), COSMIC (Rust desktop/UI architecture, layer-shell, theming, installer safety), AerynOS (Rust system-state and rollback patterns) and Niri (scrolling layout, protocols, portals)
-- [ ] **Interface toolkit:** build on **Gristle** (terminal apps) and **Rumble** (bar, notifications and pop-ups), which share one set of controls and themes. Check scaling, screens coming and going, focus return, typing in any language, screen readers, idle CPU/RAM and clean Arch packaging
+- [x] **Interface toolkit:** build on **Gristle** (terminal apps) and **Rumble** (bar, notifications and pop-ups), which share one set of controls and themes. Check scaling, screens coming and going, focus return, typing in any language, screen readers, idle CPU/RAM and clean Arch packaging (verified in the VM; screen-reader support stays tracked on Rumble's v0.2 roadmap)
 - [x] **Throwaway-VM Niri check:** run upstream Arch **Niri** (`niri-wm/niri`, GPL-3.0) with Tenrin's scrolling-first layout, `tenrin-lock` (Hyprlock), `foot`, Flea, Chromium and screenshots/recording. Specifically verify:
   - switch workspaces while the bar listens for events, then reconnect and check that the bar shows the active workspace
   - `xwayland-satellite` with representative X11 apps
