@@ -139,6 +139,12 @@ inside() {
   check installer-clippy "cd $installer && cargo clippy --locked --all-targets -- -D warnings && cargo clippy --locked --all-targets --features rehearsal-hooks -- -D warnings"
   check installer-test "cd $installer && cargo test --locked"
   check installer-preview "cd $installer && cargo test --locked --features rehearsal-hooks --lib --test preview"
+  # The library Tenrin's programs use to talk to Hyprland and Niri. The tests
+  # use stand-ins for both.
+  local compositor=/work/crates/tenrin-compositor
+  check compositor-fmt "cd $compositor && cargo fmt --check"
+  check compositor-clippy "cd $compositor && cargo clippy --locked --all-targets -- -D warnings"
+  check compositor-test "cd $compositor && cargo test --locked"
   check source "cd $cli && ./make-source.sh"
   check srcinfo "cd $cli && makepkg --printsrcinfo > .SRCINFO"
   check makepkg "cd $cli && makepkg --noconfirm"

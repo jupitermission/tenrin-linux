@@ -8,6 +8,7 @@ packages/*/*.pkg.tar.*
 packages/*/*.log
 # Rust
 packages/tenrin-cli/cli/target/
+crates/*/target/
 # editors
 *.swp
 .DS_Store
