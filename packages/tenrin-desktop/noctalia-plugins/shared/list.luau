@@ -1,7 +1,7 @@
 -- The parts Tenrin's pop-ups are made of, to Files' measurements: a small
 -- heading over a thin line, and 33 px rows with an icon. The row in use has a
--- tint of the accent and a 2 px marker at its edge, and there is only ever one,
--- wherever the keys or the pointer last went.
+-- tint of the accent, and there is only ever one, wherever the keys or the
+-- pointer last went.
 --
 -- A panel gives `draw`, which returns its parts. It passes onKey on to `key`.
 
@@ -62,8 +62,7 @@ function list.row(entry)
       end
       else nil,
   }, {
-    ui.box({ width = 2, height = 33, fill = if lit then "primary" else "primary/0" }),
-    ui.row({ flexGrow = 1, align = "center", gap = 10, paddingH = 13 }, {
+    ui.row({ flexGrow = 1, align = "center", gap = 10, paddingH = 15 }, {
       ui.glyph({
         name = entry.glyph,
         size = 16,
@@ -99,8 +98,8 @@ function list.heading(text, back)
   return ui.row({ height = 32, align = "center", gap = 10, paddingH = 15, onClick = back }, parts)
 end
 
--- The keys that aren't plain from the rows, along the bottom.
-function list.hints(text)
+-- What went wrong, in small words under a row.
+function list.trouble(text)
   return ui.row({ height = 32, align = "center", paddingH = 15 }, {
     ui.label({ text = text, fontSize = 11, maxLines = 1, color = "on_surface_variant" }),
   })

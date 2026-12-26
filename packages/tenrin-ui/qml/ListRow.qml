@@ -1,6 +1,6 @@
-// One row of a list, matching Flea and Tenrin Command Bar: active selection
-// tint, a crisp 2 px active-accent marker at the leading edge, and a subtle
-// raised surface on hover. Put the row's content inside it.
+// One row of a list, matching Tenrin Command Bar: the row in use has a tint of
+// the accent, or grey while the keyboard is somewhere else, and a row under the
+// pointer is raised. Put the row's content inside it.
 //
 // Rows of a dense list (files) set a smaller `minimumHeight` and
 // `verticalPadding`; lists where several rows can be chosen at once set
@@ -39,7 +39,7 @@ Rectangle {
             if (child.visible) tallest = Math.max(tallest, child.implicitHeight)
         return Math.max(minimumHeight, tallest + 2 * verticalPadding)
     }
-    color: chosen ? Look.selection : hoverLit ? Look.raised : "transparent"
+    color: chosen && keyboard ? Look.selection : chosen || hoverLit ? Look.raised : "transparent"
 
     Accessible.role: Accessible.ListItem
     Accessible.selected: chosen
@@ -51,15 +51,7 @@ Rectangle {
         anchors.rightMargin: 16
     }
 
-    // The selection marker, 2 px, in the active theme's accent colour.
-    Rectangle {
-        visible: row.chosen
-        width: 2
-        height: parent.height
-        color: row.keyboard ? Look.focus : Look.boundary
-    }
-
-    // Subtle 1 px keyboard focus border when distinct from the active bar.
+    // Subtle 1 px border on the keyboard's row, where several can be chosen.
     Rectangle {
         visible: row.ring
         anchors.fill: parent

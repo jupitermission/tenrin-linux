@@ -106,12 +106,6 @@ FocusScope {
                 visible: !entry.modelData.separator
                 anchors.fill: parent
                 color: entry.here && entry.usable ? Look.selection : "transparent"
-                Rectangle { // the marker where you are
-                    visible: entry.here && entry.usable
-                    width: 2
-                    height: parent.height
-                    color: Look.focus
-                }
             }
 
             Item {

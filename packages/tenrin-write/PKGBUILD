@@ -1,7 +1,7 @@
 # Maintainer: The Tenrin Project
 pkgname=tenrin-write
 pkgver=0.1.0
-pkgrel=11
+pkgrel=12
 pkgdesc="Write: a native Markdown editor for Tenrin Linux, an Arch-based distribution"
 arch=('x86_64')
 url='https://github.com/tenrinlinux/tenrin-linux'

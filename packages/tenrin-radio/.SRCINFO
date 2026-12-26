@@ -1,7 +1,7 @@
 pkgbase = tenrin-radio
 	pkgdesc = Radio for Tenrin Linux, an Arch-based distribution: your own radio stations
 	pkgver = 0.1.3
-	pkgrel = 11
+	pkgrel = 12
 	url = https://github.com/tenrinlinux/tenrin-linux
 	arch = x86_64
 	license = MIT

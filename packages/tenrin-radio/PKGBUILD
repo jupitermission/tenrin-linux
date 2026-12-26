@@ -8,7 +8,7 @@
 
 pkgname=tenrin-radio
 pkgver=0.1.3
-pkgrel=11
+pkgrel=12
 pkgdesc="Radio for Tenrin Linux, an Arch-based distribution: your own radio stations"
 arch=('x86_64')
 url="https://github.com/tenrinlinux/tenrin-linux"

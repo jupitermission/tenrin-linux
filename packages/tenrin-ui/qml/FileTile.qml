@@ -1,7 +1,6 @@
 // One file in a grid: a 120 × 75 picture of it (or its icon at 48 px,
 // centred), and its name under it, wrapping to three lines. Chosen is the
-// selection tint, the 2 px marker; the keyboard's place
-// is the 2 px focus ring.
+// selection tint; the keyboard's place is the 2 px focus ring.
 import QtQuick
 import Tenrin.UI
 
@@ -75,12 +74,6 @@ Rectangle {
         text: tile.name
     }
 
-    Rectangle {
-        visible: tile.chosen
-        width: 2
-        height: parent.height
-        color: Look.focus
-    }
     Rectangle {
         visible: tile.ring
         anchors.fill: parent

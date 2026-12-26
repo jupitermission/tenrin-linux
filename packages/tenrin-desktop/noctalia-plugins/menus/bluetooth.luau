@@ -76,7 +76,7 @@ local function deviceRow(parts, device)
     forget = if device.paired then change("forget", device, "Forgetting…") else nil,
   }))
   if trouble and trouble.address == device.address then
-    table.insert(parts, list.hints(trouble.why))
+    table.insert(parts, list.trouble(trouble.why))
   end
 end
 
@@ -121,7 +121,6 @@ function bluetooth.draw()
   end
   table.insert(parts, list.line())
   table.insert(parts, list.row({ key = "more", glyph = "dots", words = "Devices that need a code", act = page.more }))
-  table.insert(parts, list.hints("Enter On or off   Del Forget   ⌫ Back"))
   return parts
 end
 

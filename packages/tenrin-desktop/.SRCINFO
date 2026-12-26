@@ -1,7 +1,7 @@
 pkgbase = tenrin-desktop
 	pkgdesc = The Tenrin Linux desktop, an Arch-based distribution: default configs and apps
 	pkgver = 0.1.0
-	pkgrel = 101
+	pkgrel = 102
 	url = https://github.com/tenrinlinux/tenrin-linux
 	install = tenrin-desktop.install
 	arch = any

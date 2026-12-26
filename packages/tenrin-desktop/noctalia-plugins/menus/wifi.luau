@@ -119,8 +119,6 @@ local function drawAsking()
         onSubmit = send,
       }),
     }),
-    list.line(),
-    list.hints("Enter Join   Esc Close"),
   }
 end
 
@@ -171,7 +169,7 @@ function wifi.draw()
           else nil,
       }))
       if trouble and trouble.name == network.name then
-        table.insert(parts, list.hints(trouble.why))
+        table.insert(parts, list.trouble(trouble.why))
       end
     end
     if #now.networks == 0 then
@@ -180,7 +178,6 @@ function wifi.draw()
   end
   table.insert(parts, list.line())
   table.insert(parts, list.row({ key = "more", glyph = "dots", words = "Hidden and work networks", act = page.more }))
-  table.insert(parts, list.hints("Enter Join or leave   Del Forget   ⌫ Back"))
   return parts
 end
 
