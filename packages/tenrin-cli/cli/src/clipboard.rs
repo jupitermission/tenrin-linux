@@ -7,8 +7,6 @@
 //! Anything a password manager marks as secret — or copied while a password
 //! manager such as Bitwarden is the active window — is never written down.
 
-use crate::paths::Paths;
-use crate::sys;
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 use std::collections::hash_map::DefaultHasher;
@@ -19,6 +17,8 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
+use tenrin_core::files;
+use tenrin_core::paths::Paths;
 
 const MOST: usize = 500;
 /// A copy bigger than this isn't kept, nor the oldest past this in all.
@@ -294,7 +294,7 @@ pub fn switch(paths: &Paths, on: bool) -> Result<()> {
             fs::remove_file(file)?;
         }
     } else {
-        sys::write_if_changed(
+        files::write_if_changed(
             &file,
             "The clipboard history is off (tenrin clipboard on).\n",
         )?;

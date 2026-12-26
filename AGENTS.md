@@ -70,7 +70,9 @@ tenrin-linux/
 ├── AGENTS.md, CLAUDE.md, README.md, LICENSE, NOTICE
 ├── assets/           # identity SVGs, Lucide icons, app icons, wallpapers
 ├── archiso/          # ISO profile
-├── packages/         # one folder per package (PKGBUILD); Rust crates under tenrin-cli/, tenrin-installer/, …
+├── Cargo.toml        # the Rust workspace: one Cargo.lock for every crate
+├── crates/           # Rust libraries Tenrin's programs share
+├── packages/         # one folder per package (PKGBUILD); Rust programs under tenrin-cli/, tenrin-installer/, …
 ├── config/           # → /usr/share/tenrin/defaults/
 ├── migrations/       # <unix-timestamp>-<slug>.sh
 ├── recipes/          # install-menu apps Tenrin may not redistribute
@@ -105,7 +107,7 @@ Slow connections: keep `ParallelDownloads = 1` and `DisableDownloadTimeout` in `
 Checks before finishing a PR:
 - **Bash:** `shellcheck`; run migrations twice for idempotency.
 - **PKGBUILDs:** `makepkg --printsrcinfo > .SRCINFO`; clean chroot build; `namcap`.
-- **Rust:** `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --locked`.
+- **Rust:** from the top folder, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked`.
 - **ISO:** `tools/build-iso.sh` in the VM (never on the host); `tests/boot-qemu.sh`; `tests/archiso-profile-test.sh`.
 - **Secrets:** `gitleaks` before every push.
 - Always state which checks you ran and which you could not.

@@ -2,7 +2,6 @@
 //! run migrations.
 
 use crate::migrate;
-use crate::paths::Paths;
 use crate::restore;
 use crate::start_up;
 use crate::sys;
@@ -14,6 +13,7 @@ use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
+use tenrin_core::paths::Paths;
 
 /// The packages that carry the keys pacman checks signatures against. Each
 /// is refreshed before the main upgrade, if installed, so a package signed

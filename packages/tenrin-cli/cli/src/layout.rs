@@ -4,12 +4,12 @@
 //! config/hypr/layouts.lua). `tenrin layout stack` stacks or unstacks the
 //! focused window with its neighbour, the same action as Super + Shift + L.
 
-use crate::paths::Paths;
 use crate::sys;
 use anyhow::{bail, Context, Result};
 use clap::ValueEnum;
 use serde::Serialize;
 use std::process::Command;
+use tenrin_core::paths::Paths;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
 #[serde(rename_all = "lowercase")]

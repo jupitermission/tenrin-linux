@@ -1,11 +1,11 @@
 //! `tenrin doctor`: check the system is set up the way Tenrin expects.
 
 use crate::migrate;
-use crate::paths::Paths;
 use crate::start_up;
 use crate::sys;
 use serde::Serialize;
 use std::fs;
+use tenrin_core::paths::Paths;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]

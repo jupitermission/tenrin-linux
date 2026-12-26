@@ -5,13 +5,11 @@
 //! stderr so stdout stays machine-readable.
 
 mod agent;
-mod appearance;
 mod clipboard;
 mod doctor;
 mod keybinds;
 mod layout;
 mod migrate;
-mod paths;
 mod recovery_key;
 mod reminder;
 mod restore;
@@ -423,7 +421,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
     if let Command::RecoveryKey { command } = &cli.command {
         return recovery_key(command, cli.json);
     }
-    let paths = paths::Paths::from_env()?;
+    let paths = tenrin_core::paths::Paths::from_env()?;
     let json = cli.json;
     match cli.command {
         Command::Update {

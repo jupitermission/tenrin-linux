@@ -6,15 +6,24 @@
 //! read the size from `~/.local/share/tenrin/current/foot-text-size.ini`; open
 //! ones keep theirs, because foot can't reload its settings.
 
-use crate::appearance::{self, ReloadResult};
-use crate::paths::Paths;
 use crate::sys;
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 use std::process::Command;
+use tenrin_core::appearance;
+use tenrin_core::files;
+use tenrin_core::paths::Paths;
 
 pub const SIZES: [u32; 7] = [9, 10, 11, 12, 14, 16, 20];
 const USUAL: u32 = 16;
+
+#[derive(Debug, Serialize)]
+pub struct ReloadResult {
+    pub app: &'static str,
+    /// "done", "skipped" or "failed"
+    pub status: &'static str,
+    pub detail: String,
+}
 
 #[derive(Debug, Serialize)]
 pub struct Report {
@@ -62,7 +71,7 @@ pub fn run(paths: &Paths, asked: Option<&str>, reload: bool) -> Result<Report> {
         size = wanted(size, asked)?;
         appearance::set_setting(paths, "text_size", &size.to_string())
             .context("recording the size")?;
-        sys::write_if_changed(&paths.foot_text_size_file(), &foot(size))
+        files::write_if_changed(&paths.foot_text_size_file(), &foot(size))
             .context("writing foot text size")?;
         if reload {
             reloads.push(tell_apps(size));
