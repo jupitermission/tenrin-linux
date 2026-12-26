@@ -157,7 +157,7 @@ Move from Hyprland to **Niri** (Rust + Smithay) as the default compositor, then 
 
 ### Other Jupiter Mission tools & docs
 
-- [ ] **Other Jupiter Mission tools:** offer **Domino**, a dashboard for your terminal, and move from `foot` to **Ruckus**, a lightweight terminal emulator, once it does everything Tenrin needs
+- [ ] **Other Jupiter Mission tools:** offer **Domino**, a dashboard for your terminal, and **Strider**, one place to see open terminals and coding agents. Move from `foot` to **Ruckus**, a lightweight terminal emulator, once it does everything Tenrin needs and properly runs a set list of everyday terminal apps (Bash, Neovim, tmux, lazygit, `nmtui`, coding agents and Tenrin's own)
 - [ ] **User guide & man pages:** concise practical offline user guide, GitHub docs, `tenrin` CLI man pages and automated Arch/Niri compatibility checks
 - [ ] **Website (`tenrinlinux.org`):** Hugo on GitHub Pages in Tenrin's external brand colours with Media Writer download and measured benchmarks
 
