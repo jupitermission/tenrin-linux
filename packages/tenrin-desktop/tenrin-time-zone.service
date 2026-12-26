@@ -5,7 +5,7 @@
 
 [Unit]
 Description=Tenrin: set the time zone, once
-Documentation=https://github.com/jupitermission/tenrin-linux
+Documentation=https://github.com/tenrinlinux/tenrin-linux
 ConditionPathExists=/var/lib/tenrin/time-zone-pending
 
 [Service]

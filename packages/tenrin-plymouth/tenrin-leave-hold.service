@@ -3,7 +3,7 @@
 # "Before" it (tenrin-leave-order.conf).
 [Unit]
 Description=Keep the desktop until Tenrin's shutdown screen is up
-Documentation=https://github.com/jupitermission/tenrin-linux
+Documentation=https://github.com/tenrinlinux/tenrin-linux
 
 [Service]
 Type=oneshot

@@ -1705,7 +1705,7 @@ pub fn make_prompt(kind: MakeKind) -> &'static str {
         }
         MakeKind::App => {
             "Let's build a new desktop app for Tenrin using C++ and Qt Quick on tenrin-ui, Tenrin's design kit. \
-             The kit is in packages/tenrin-ui of https://github.com/jupitermission/tenrin-linux, and packages/tenrin-radio \
+             The kit is in packages/tenrin-ui of https://github.com/tenrinlinux/tenrin-linux, and packages/tenrin-radio \
              there is an app built on it: read both READMEs first. \
              Take colours from the active theme through the kit's `Look`, never fixed ones. Square corners, keyboard first, \
              and everything works with the mouse too. Ask me what the app should do."

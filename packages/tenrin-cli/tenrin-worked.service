@@ -1,6 +1,6 @@
 [Unit]
 Description=Note that this system reached the desktop
-Documentation=https://github.com/jupitermission/tenrin-linux
+Documentation=https://github.com/tenrinlinux/tenrin-linux
 # Only where Tenrin's installer set up the start-up. Nothing waits for this.
 ConditionPathExists=/etc/default/limine
 RequiresMountsFor=/boot

@@ -7,10 +7,10 @@
 
 pkgname=tenrin-installer
 pkgver=0.1.0
-pkgrel=21
+pkgrel=22
 pkgdesc="The installer on the live stick of Tenrin Linux, an Arch-based distribution"
 arch=('x86_64')
-url="https://github.com/jupitermission/tenrin-linux"
+url="https://github.com/tenrinlinux/tenrin-linux"
 license=('MIT')
 # Every program it starts: lsblk, sfdisk, blkid, mount and unshare (util-linux),
 # udevadm, systemd-detect-virt and systemctl (systemd), loadkeys (kbd), chroot

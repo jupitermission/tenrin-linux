@@ -5,10 +5,10 @@
 
 pkgname=tenrin-cli
 pkgver=0.15.0
-pkgrel=13
+pkgrel=14
 pkgdesc="The tenrin command for Tenrin Linux, an Arch-based distribution"
 arch=('x86_64')
-url="https://github.com/jupitermission/tenrin-linux"
+url="https://github.com/tenrinlinux/tenrin-linux"
 license=('MIT')
 depends=('libgcc' 'glibc')
 makedepends=('cargo')

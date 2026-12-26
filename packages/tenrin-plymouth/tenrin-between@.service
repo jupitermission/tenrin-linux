@@ -1,6 +1,6 @@
 [Unit]
 Description=Tenrin's name between the desktop and signing in (%i)
-Documentation=https://github.com/jupitermission/tenrin-linux
+Documentation=https://github.com/tenrinlinux/tenrin-linux
 Conflicts=shutdown.target
 Before=shutdown.target
 

@@ -10,10 +10,10 @@
 
 pkgname=tenrin-plymouth
 pkgver=0.10.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Tenrin's own start-up and shutdown screens for Tenrin Linux, an Arch-based distribution: the single start-up and disk password program, desktop fade, sign-in and shutdown screens"
 arch=('x86_64')
-url="https://github.com/jupitermission/tenrin-linux"
+url="https://github.com/tenrinlinux/tenrin-linux"
 license=('MIT')
 depends=(
   'cairo' 'pango' 'glib2' 'fontconfig' 'ttf-jetbrains-mono'

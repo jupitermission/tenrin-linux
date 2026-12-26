@@ -1,8 +1,8 @@
 pkgbase = tenrin-commandbar
 	pkgdesc = Command Bar for Tenrin Linux, an Arch-based distribution: apps, commands, files, maths and conversions
 	pkgver = 0.1.0
-	pkgrel = 10
-	url = https://github.com/jupitermission/tenrin-linux
+	pkgrel = 11
+	url = https://github.com/tenrinlinux/tenrin-linux
 	arch = x86_64
 	license = MIT
 	license = ISC

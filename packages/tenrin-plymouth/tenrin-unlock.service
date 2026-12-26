@@ -1,6 +1,6 @@
 [Unit]
 Description=Tenrin start-up and disk unlock screen
-Documentation=https://github.com/jupitermission/tenrin-linux
+Documentation=https://github.com/tenrinlinux/tenrin-linux
 DefaultDependencies=no
 # Stay alive across initrd-switch-root.target and the switch-root killall wave
 # so the start-up picture never changes hands between initramfs and the real root.

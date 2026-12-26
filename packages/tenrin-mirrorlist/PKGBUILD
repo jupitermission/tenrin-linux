@@ -5,15 +5,15 @@
 # edits are kept on update (backup=).
 
 pkgname=tenrin-mirrorlist
-pkgver=20261224
+pkgver=20261226
 pkgrel=1
 pkgdesc="Tenrin Linux package repository mirror list"
 arch=('any')
-url="https://github.com/jupitermission/tenrin-linux"
+url="https://github.com/tenrinlinux/tenrin-linux"
 license=('MIT')
 backup=('etc/pacman.d/tenrin-mirrorlist')
 source=('tenrin-mirrorlist' 'LICENSE')
-sha256sums=('5c74e27ec5e329128356f253783cd21925273396690929a8d76b18d735c838e0'
+sha256sums=('e30a1650c1320a4a23571811929ef8e1fe2676b9d157e4e82cadddef335794c4'
             '2a0532026ead73d4a5b39d479a842e0558d812687d97797820576eec9c453e7f')
 
 package() {

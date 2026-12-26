@@ -9,7 +9,7 @@
 
 [Unit]
 Description=Tenrin: set up this user's configs (adds only what is missing)
-Documentation=https://github.com/jupitermission/tenrin-linux
+Documentation=https://github.com/tenrinlinux/tenrin-linux
 # Not for system accounts (root, services): only people.
 ConditionUser=!@system
 

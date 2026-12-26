@@ -8,7 +8,7 @@ iso_name="tenrin"
 # The label is how the stick's start-up finds its own files (archisosearchuuid
 # in the boot entries uses the build time, the label is shown by file managers).
 iso_label="TENRIN_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
-iso_publisher="Tenrin Linux <https://github.com/jupitermission/tenrin-linux>"
+iso_publisher="Tenrin Linux <https://github.com/tenrinlinux/tenrin-linux>"
 iso_application="Tenrin Linux live"
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 # The folder on the stick that holds the kernel and the system image.
