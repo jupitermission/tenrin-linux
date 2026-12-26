@@ -60,11 +60,22 @@ if [[ ! -e $wt/.git ]]; then
   mkdir -p "$vm_dir/worktrees"
   git -C "$top" worktree add --quiet --detach "$wt" "$commit"
 fi
-# Keep the newest three worktrees.
-find "$vm_dir/worktrees" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d" " -f2- |
+# Keep the newest three worktrees made here. Only those: a folder this script
+# made is named after its commit and is on no branch. One with changes in it is
+# kept too, since git won't remove it without --force.
+made="$(realpath "$vm_dir/worktrees")"
+git -C "$top" worktree list --porcelain | awk '
+  /^worktree / { dir = substr($0, 10) }
+  /^HEAD /     { head = $2 }
+  $0 == "detached" { print head, dir }' |
+  while read -r head dir; do
+    name="${dir##*/}"
+    [[ $dir == "$made/$name" && $name =~ ^[0-9a-f]{7,40}$ && $head == "$name"* && -d $dir ]] || continue
+    stat -c '%Y %n' "$dir"
+  done | sort -rn | tail -n +4 | cut -d" " -f2- |
   while read -r old; do
-  git -C "$top" worktree remove --force "$old" 2>/dev/null || true
-done
+    git -C "$top" worktree remove "$old" || echo "Kept $old: look inside before removing it."
+  done
 
 cd "$wt"
 exec "$wt/tools/vm-session.sh" --packages "$set_dir" "${pass[@]}"
