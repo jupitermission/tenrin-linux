@@ -98,8 +98,8 @@ function list.heading(text, back)
   return ui.row({ height = 32, align = "center", gap = 10, paddingH = 15, onClick = back }, parts)
 end
 
--- The keys that aren't plain from the rows, along the bottom.
-function list.hints(text)
+-- What went wrong, in small words under a row.
+function list.trouble(text)
   return ui.row({ height = 32, align = "center", paddingH = 15 }, {
     ui.label({ text = text, fontSize = 11, maxLines = 1, color = "on_surface_variant" }),
   })

@@ -92,8 +92,6 @@ function sound.draw()
       table.insert(parts, levelRow("sink-input", app, "app-window", app.words))
     end
   end
-  table.insert(parts, list.line())
-  table.insert(parts, list.hints("← → Level   Enter Choose, mute   ⌫ Back"))
   return parts
 end
 
