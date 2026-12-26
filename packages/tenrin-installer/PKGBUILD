@@ -7,7 +7,7 @@
 
 pkgname=tenrin-installer
 pkgver=0.1.0
-pkgrel=22
+pkgrel=23
 pkgdesc="The installer on the live stick of Tenrin Linux, an Arch-based distribution"
 arch=('x86_64')
 url="https://github.com/tenrinlinux/tenrin-linux"
@@ -23,10 +23,11 @@ source=("${pkgname}-${pkgver}.tar.gz")
 # Made locally from a commit, not downloaded, so there is no fixed checksum.
 sha256sums=('SKIP')
 
-_crate="${pkgname}-${pkgver}/packages/tenrin-installer/installer"
+# The Rust workspace, which this is one member of.
+_top="${pkgname}-${pkgver}"
 
 prepare() {
-  cd "$srcdir/$_crate"
+  cd "$srcdir/$_top"
   export RUSTUP_TOOLCHAIN=stable
   # Fetch crates now so build() and check() can run offline in a clean chroot.
   cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
@@ -34,21 +35,21 @@ prepare() {
 
 # Never with the rehearsal-hooks feature: that build is only the preview.
 build() {
-  cd "$srcdir/$_crate"
+  cd "$srcdir/$_top"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
-  cargo build --frozen --release
+  cargo build --frozen --release -p tenrin-installer
 }
 
 check() {
-  cd "$srcdir/$_crate"
+  cd "$srcdir/$_top"
   export RUSTUP_TOOLCHAIN=stable
-  cargo test --frozen
+  cargo test --frozen -p tenrin-installer
 }
 
 package() {
-  cd "$srcdir/$_crate"
+  cd "$srcdir/$_top"
   install -Dm0755 -t "$pkgdir/usr/bin/" target/release/tenrin-installer
   ln -s tenrin-installer "$pkgdir/usr/bin/tenrin-reset-password"
-  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" "$srcdir/${pkgname}-${pkgver}/LICENSE"
+  install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
 }

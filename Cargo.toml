@@ -1,0 +1,15 @@
+# Tenrin's Rust programs and the libraries they share: one lockfile, one
+# target/ folder. Packages build from here with `cargo build -p <name>`, so
+# each make-source.sh must archive every member below.
+[workspace]
+resolver = "2"
+members = [
+  "crates/tenrin-compositor",
+  "crates/tenrin-core",
+  "packages/tenrin-cli/cli",
+  "packages/tenrin-installer/installer",
+]
+
+[profile.release]
+lto = true
+strip = true

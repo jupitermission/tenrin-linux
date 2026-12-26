@@ -1,7 +1,7 @@
 pkgbase = tenrin-cli
 	pkgdesc = The tenrin command for Tenrin Linux, an Arch-based distribution
 	pkgver = 0.15.0
-	pkgrel = 14
+	pkgrel = 15
 	url = https://github.com/tenrinlinux/tenrin-linux
 	arch = x86_64
 	license = MIT

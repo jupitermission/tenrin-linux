@@ -128,23 +128,15 @@ inside() {
   # folder), so a symlink out of one breaks the build: keep real copies of
   # LICENSE, identical to the repository's.
   check package-files "cd /work && ! git ls-files -s packages | grep '^120000' && for f in packages/*/LICENSE; do cmp LICENSE \"\$f\" || exit 1; done && echo 'no symlinks; every LICENSE matches'"
-  check fmt "cd $cli/cli && cargo fmt --check"
-  check clippy "cd $cli/cli && cargo clippy --all-targets -- -D warnings"
-  check test "cd $cli/cli && cargo test"
-  # The installer's code, and its screens on made-up disks (installer-preview).
-  # Its disk test is skipped here: it runs only in a throwaway VM
-  # (tools/installer-vm.sh).
-  local installer=/work/packages/tenrin-installer/installer
-  check installer-fmt "cd $installer && cargo fmt --check"
-  check installer-clippy "cd $installer && cargo clippy --locked --all-targets -- -D warnings && cargo clippy --locked --all-targets --features rehearsal-hooks -- -D warnings"
-  check installer-test "cd $installer && cargo test --locked"
-  check installer-preview "cd $installer && cargo test --locked --features rehearsal-hooks --lib --test preview"
-  # The library Tenrin's programs use to talk to Hyprland and Niri. The tests
-  # use stand-ins for both.
-  local compositor=/work/crates/tenrin-compositor
-  check compositor-fmt "cd $compositor && cargo fmt --check"
-  check compositor-clippy "cd $compositor && cargo clippy --locked --all-targets -- -D warnings"
-  check compositor-test "cd $compositor && cargo test --locked"
+  # Tenrin's Rust workspace: the CLI, the installer and the libraries they
+  # share. The compositor library's tests use stand-ins for Hyprland and Niri.
+  check fmt "cd /work && cargo fmt --all --check"
+  check clippy "cd /work && cargo clippy --locked --workspace --all-targets -- -D warnings"
+  check test "cd /work && cargo test --locked --workspace"
+  # The installer's screens on made-up disks. Its disk test is skipped here: it
+  # runs only in a throwaway VM (tools/installer-vm.sh).
+  check installer-clippy "cd /work && cargo clippy --locked -p tenrin-installer --all-targets --features rehearsal-hooks -- -D warnings"
+  check installer-preview "cd /work && cargo test --locked -p tenrin-installer --features rehearsal-hooks --lib --test preview"
   check source "cd $cli && ./make-source.sh"
   check srcinfo "cd $cli && makepkg --printsrcinfo > .SRCINFO"
   check makepkg "cd $cli && makepkg --noconfirm"

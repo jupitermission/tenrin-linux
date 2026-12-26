@@ -6,12 +6,13 @@
 //! shell watches the file, shows what's set, and runs `tenrin reminder due`
 //! when one's time has come, so this is the only thing that writes it.
 
-use crate::paths::Paths;
 use crate::sys;
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 use std::fs::{self, File};
 use std::process::Command;
+use tenrin_core::files;
+use tenrin_core::paths::Paths;
 
 const HOW: &str = "say how long and what for, for example: \
 tenrin reminder 30 minutes \"Check the oven\" (minutes, hours, days or weeks)";
@@ -158,7 +159,7 @@ pub fn run(paths: &Paths, words: &[String]) -> Result<Report> {
                     // One that couldn't be shown stays, to be tried again.
                     notify(&r, missed(&r.when, &late))
                         .map_err(|e| anyhow::anyhow!("showing a reminder: {e}"))?;
-                    sys::write_if_changed(
+                    files::write_if_changed(
                         &path,
                         &without(&fs::read_to_string(&path)?, std::slice::from_ref(&r)),
                     )?;
@@ -189,13 +190,13 @@ pub fn run(paths: &Paths, words: &[String]) -> Result<Report> {
                     file.push('\n');
                 }
                 file += &format!("{} = {}\n", r.when, r.what);
-                sys::write_if_changed(&path, &file)?;
+                files::write_if_changed(&path, &file)?;
                 report.set = Some(r);
             }
             _ => bail!("{HOW}"),
         }
         if !report.cancelled.is_empty() {
-            sys::write_if_changed(&path, &without(&file_now(&path)?, &report.cancelled))?;
+            files::write_if_changed(&path, &without(&file_now(&path)?, &report.cancelled))?;
         }
     }
     report.reminders = all(&fs::read_to_string(&path).unwrap_or_default());

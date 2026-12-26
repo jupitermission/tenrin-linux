@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
+use tenrin_core::files;
 
 /// One plain sentence, there only while something is wrong.
 const PROBLEM: &str = "var/lib/tenrin/start-up-problem";
@@ -66,7 +67,7 @@ fn begin_in(root: &Path) -> Result<()> {
         return Ok(());
     }
     remove(&root.join(WORKED))?;
-    sys::write_if_changed(&root.join(PROBLEM), &format!("{UNFINISHED}\n"))?;
+    files::write_if_changed(&root.join(PROBLEM), &format!("{UNFINISHED}\n"))?;
     Ok(())
 }
 
@@ -235,7 +236,7 @@ pub fn note_worked(limit: Duration) -> Result<bool> {
     if updating(Path::new("/")) || check()?.is_some() {
         return Ok(false);
     }
-    sys::write_if_changed(&root.join(WORKED), "")?;
+    files::write_if_changed(&root.join(WORKED), "")?;
     Ok(true)
 }
 
@@ -283,7 +284,7 @@ fn applies(root: &Path) -> bool {
 fn record(root: &Path, found: Option<String>) -> Result<Option<String>> {
     match &found {
         Some(what) => {
-            sys::write_if_changed(&root.join(PROBLEM), &format!("{what}\n"))?;
+            files::write_if_changed(&root.join(PROBLEM), &format!("{what}\n"))?;
         }
         None => remove(&root.join(PROBLEM))?,
     }

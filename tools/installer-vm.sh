@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run the prebuilt rehearsal integration test in a throwaway VM. Build it in
 # packages/tenrin-installer/installer with exactly this, which prints its path:
-#   cargo test --offline --locked --features rehearsal-hooks --test rehearsal --no-run
-# The feature adds the test's way in to the disk step; no package build has it.
+#   cargo test --release --offline --locked --features rehearsal-hooks --test rehearsal --no-run
+# --release builds it the way the package is built. Without it, reading the whole
+# disk to see that it is blank takes minutes for each case. The feature adds the test's way in to the disk step; no package build has it.
 # INSTALLER_VM_BASE is a folder holding this test's own arch.qcow2 (with its
 # vm-session snapshot) and arch-vars.fd. INSTALLER_VM_MEM is the guest's memory.
 # The system case also needs INSTALLER_STORE, the saved Arch packages (packages/

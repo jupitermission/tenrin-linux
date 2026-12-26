@@ -8,11 +8,11 @@
 //! | Package data (layer 1)  | `/usr/share/tenrin`                       | `TENRIN_SHARE_DIR`    |
 //! | Per-user data (layer 2) | `$XDG_DATA_HOME/tenrin` (`~/.local/share`)| `XDG_DATA_HOME`       |
 //! | Per-user state          | `$XDG_STATE_HOME/tenrin` (`~/.local/state`)| `XDG_STATE_HOME`     |
-//! | Per-user cache          | `$XDG_CACHE_HOME/tenrin` (`~/.cache`)     | `XDG_CACHE_HOME`      |
+//! | Your own files          | `$XDG_CONFIG_HOME/tenrin` (`~/.config`)   | `XDG_CONFIG_HOME`     |
 //! | PCI devices (GPUs)      | `/sys/bus/pci/devices`                    | `TENRIN_PCI_DEVICES`  |
 //!
 //! Layer 3 (`~/.config/<app>/custom.conf`) is owned by the user and is never
-//! written by this program.
+//! written by Tenrin.
 
 use anyhow::{Context, Result};
 use std::env;

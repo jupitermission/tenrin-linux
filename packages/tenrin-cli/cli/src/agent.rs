@@ -8,7 +8,6 @@
 //! prints passwords or OAuth tokens — each agent runs its own sign-in directly
 //! in the terminal.
 
-use crate::paths::Paths;
 use crate::sys;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -19,6 +18,8 @@ use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use tenrin_core::files;
+use tenrin_core::paths::Paths;
 
 const CONFIG_HEADING: &str =
     "# Your AI agents and accounts. `tenrin agent` manages this file, or edit by hand.\n";
@@ -413,7 +414,7 @@ pub fn load_config(paths: &Paths) -> Config {
 }
 
 pub fn save_config(paths: &Paths, cfg: &Config) -> Result<()> {
-    sys::write_if_changed(&paths.agents_file(), &render_config(cfg))?;
+    files::write_if_changed(&paths.agents_file(), &render_config(cfg))?;
     Ok(())
 }
 

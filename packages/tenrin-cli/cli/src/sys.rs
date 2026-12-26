@@ -1,11 +1,10 @@
-//! Small helpers for files and external commands.
+//! Small helpers for external commands.
 
 use anyhow::{Context, Result};
 use std::env;
 use std::fs;
-use std::io::Write;
 use std::os::fd::AsFd;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 /// Find an executable on PATH.
@@ -27,26 +26,6 @@ pub fn is_root() -> bool {
                 .and_then(|l| l.split_whitespace().nth(2).map(|euid| euid == "0"))
         })
         .unwrap_or(false)
-}
-
-/// Write `contents` to `path` only if it differs from what is there.
-/// Writes go to a temporary file first and are renamed into place, so a
-/// reader never sees a half-written file. Returns true if the file changed.
-pub fn write_if_changed(path: &Path, contents: &str) -> Result<bool> {
-    if fs::read_to_string(path).ok().as_deref() == Some(contents) {
-        return Ok(false);
-    }
-    let dir = path.parent().context("path has no parent directory")?;
-    fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-    let tmp = path.with_extension("tenrin-tmp");
-    {
-        let mut f =
-            fs::File::create(&tmp).with_context(|| format!("creating {}", tmp.display()))?;
-        f.write_all(contents.as_bytes())?;
-        f.sync_all()?;
-    }
-    fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))?;
-    Ok(true)
 }
 
 /// Build a command whose output goes to stderr instead of stdout, so that
